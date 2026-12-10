@@ -1,4 +1,4 @@
-// Usage-limit indicator: reads the Node collector cache (~/Library/Caches/touchbar-layers/quota.json).
+// Usage-limit indicator: reads the Node collector cache (~/Library/Caches/aiintouchbar/quota.json).
 // Same rules as lib/quota-core.mjs: color by remaining amount, ~ and grey for stale data,
 // N/A when there is no data. Never show 100% in place of missing data.
 

@@ -1,9 +1,9 @@
 ---
-name: install-touchbar-ai-monitor
-description: Install, update, check or uninstall touchbar-ai-monitor on this Mac — Claude, Codex and Gemini usage limits plus active / waiting-for-approval session counts on the MacBook Pro Touch Bar. Use when the user asks to install or set up this repo, the Touch Bar monitor, or to fix a Touch Bar tile that shows N/A, a grey "~" value, or wrong counts.
+name: install-aiintouchbar
+description: Install, update, check or uninstall AIinTouchBar on this Mac — Claude, Codex and Gemini usage limits plus active / waiting-for-approval session counts on the MacBook Pro Touch Bar. Use when the user asks to install or set up this repo, the Touch Bar monitor, or to fix a Touch Bar tile that shows N/A, a grey "~" value, or wrong counts.
 ---
 
-# Install touchbar-ai-monitor
+# Install AIinTouchBar
 
 You are setting this project up on the user's Mac from the repository root (the folder that contains
 `scripts/install.sh`). Work through the steps in order, tell the user what each step found, and stop to ask
@@ -20,7 +20,7 @@ uname -m                         # arm64 = Apple Silicon (M1–M4…), x86_64 = 
 pgrep -x TouchBarServer >/dev/null && echo "Touch Bar: yes" || echo "Touch Bar: NOT FOUND"
 xcode-select -p && swiftc --version 2>&1 | head -1
 /usr/bin/python3 --version
-for n in "$TBL_NODE" "$HOME/.local/node/bin/node" /opt/homebrew/bin/node /usr/local/bin/node "$(command -v node)"; do [ -x "$n" ] && { echo "node: $n $("$n" --version)"; break; }; done
+for n in "$AITB_NODE" "$HOME/.local/node/bin/node" /opt/homebrew/bin/node /usr/local/bin/node "$(command -v node)"; do [ -x "$n" ] && { echo "node: $n $("$n" --version)"; break; }; done
 ls -d /Applications/Claude.app /Applications/ChatGPT.app 2>/dev/null; command -v codex && codex login status
 command -v agy || ls /opt/homebrew/bin/agy /usr/local/bin/agy 2>/dev/null
 ```
@@ -33,7 +33,7 @@ Stop and tell the user what is missing if any of these fail:
   `xcode-select --install`, finish the installer window, then tell you to continue. It opens a GUI dialog,
   so do not try to complete it yourself.
 - **No Node.js 18+:** ask before installing anything. With Homebrew: `brew install node`. Otherwise point
-  them to https://nodejs.org. If Node is somewhere unusual, set `TBL_NODE=/path/to/node` when running the
+  them to https://nodejs.org. If Node is somewhere unusual, set `AITB_NODE=/path/to/node` when running the
   installer.
 - **No Claude app:** the Claude tiles need the Claude desktop app (or Claude Code) and a Pro, Max, Team or
   Enterprise subscription.
@@ -53,15 +53,15 @@ Claude limits reach the Touch Bar through Claude Code's status line. Check wheth
 /usr/bin/python3 -I -c "import json,os;p=os.path.expanduser('~/.claude/settings.json');print((json.load(open(p)).get('statusLine') or {}).get('command','') if os.path.exists(p) else '')"
 ```
 
-- **Empty, or it already contains `touchbar-layers`:** nothing to decide. Go to step 3.
+- **Empty, or it already contains `aiintouchbar`:** nothing to decide. Go to step 3.
 - **Some other command:** the user has their own status line. Ask them:
   "You already have a Claude Code status line. Keep it and also feed the Touch Bar (recommended), or skip
-  Claude limits?" If they choose to keep it, run the installer in step 3 with `TBL_CHAIN_STATUSLINE=1`.
+  Claude limits?" If they choose to keep it, run the installer in step 3 with `AITB_CHAIN_STATUSLINE=1`.
   Their command keeps working unchanged, and uninstalling restores it exactly.
 
 ## 3. Run the installer
 
-From the repo root (add `TBL_CHAIN_STATUSLINE=1 ` in front if the user chose that in step 2):
+From the repo root (add `AITB_CHAIN_STATUSLINE=1 ` in front if the user chose that in step 2):
 
 ```bash
 ./scripts/install.sh
@@ -80,7 +80,7 @@ Tell the user to do these three things, and wait until they say they are done:
    `open "x-apple.systempreferences:com.apple.ExtensionsPreferences"`
 2. **Trust the probe folder in Claude Code** (needed for automatic Claude limit checks). In Terminal:
    ```bash
-   cd ~/Library/Application\ Support/touchbar-layers/probe && claude
+   cd ~/Library/Application\ Support/aiintouchbar/probe && claude
    ```
    Sign in if asked, choose **Yes, I trust this folder**, then type `/exit`.
 3. **Allow location** if macOS asks. It is used only for the weather on the Status layer.
@@ -88,10 +88,10 @@ Tell the user to do these three things, and wait until they say they are done:
 ## 5. Verify
 
 ```bash
-launchctl list | grep com.touchbarlayers        # expect app, quota, codex-sessions and (if step 2 allowed it) claude-probe
-/usr/bin/python3 -I "$HOME/Library/Application Support/touchbar-layers/runtime/scripts/claude-probe.py"   # expect "... ok ..."
-NODE=$(/usr/bin/plutil -extract ProgramArguments.0 raw ~/Library/LaunchAgents/com.touchbarlayers.quota.plist)
-"$NODE" "$HOME/Library/Application Support/touchbar-layers/runtime/ai-quota.mjs" --once   # one collection pass; prints Claude/Codex windows or errors
+launchctl list | grep com.aiintouchbar        # expect app, quota, codex-sessions and (if step 2 allowed it) claude-probe
+/usr/bin/python3 -I "$HOME/Library/Application Support/aiintouchbar/runtime/scripts/claude-probe.py"   # expect "... ok ..."
+NODE=$(/usr/bin/plutil -extract ProgramArguments.0 raw ~/Library/LaunchAgents/com.aiintouchbar.quota.plist)
+"$NODE" "$HOME/Library/Application Support/aiintouchbar/runtime/ai-quota.mjs" --once   # one collection pass; prints Claude/Codex windows or errors
 osascript -e 'tell application "Claude" to activate'; sleep 3; screencapture -x -b /tmp/touchbar.png
 ```
 
@@ -103,7 +103,7 @@ Troubleshooting:
 
 - **Claude shows `N/A`:** the probe printed `folder_not_trusted` (redo step 4.2), `not_logged_in` (sign in
   to Claude Code), or `no_data`. Claude Code only reports limits for subscription plans, not API keys.
-  Check the log at `~/Library/Logs/touchbar-layers-claude-probe.log`.
+  Check the log at `~/Library/Logs/aiintouchbar-claude-probe.log`.
 - **Claude shows a grey `~NN%`:** the data is more than 30 minutes old or its reset time has passed.
   Check that the `claude-probe` agent is loaded (step 5, first line).
 - **Codex shows `N/A`:** Codex is not installed or not signed in (`codex_not_found` in quota.json).
@@ -112,9 +112,9 @@ Troubleshooting:
 - **Counts look wrong:** Claude counts come from `~/.claude/sessions/*.json` (`busy` = active,
   `waiting` = waiting, live processes only; an `idle` session whose last turn asked the user a question
   also counts as waiting, see `claude.asking`). Codex and Gemini counts come from
-  `~/Library/Caches/touchbar-layers/codex-sessions.json`; run
-  `"$NODE" "$HOME/Library/Application Support/touchbar-layers/runtime/scripts/codex-sessions.mjs" --once` to
-  see them, and check `~/Library/Logs/touchbar-layers-codex-sessions.log`.
+  `~/Library/Caches/aiintouchbar/codex-sessions.json`; run
+  `"$NODE" "$HOME/Library/Application Support/aiintouchbar/runtime/scripts/codex-sessions.mjs" --once` to
+  see them, and check `~/Library/Logs/aiintouchbar-codex-sessions.log`.
 
 ## Behaviour to explain to the user
 
@@ -124,17 +124,20 @@ Troubleshooting:
 - Gemini sessions count towards `active` only; Antigravity has no waiting state to read yet.
 - The same limits also show in the macOS menu bar next to the clock (with an orange ⏳N while sessions
   wait); click it for reset times and a refresh button. `"menuBar": {"enabled": false}` in
-  `~/Library/Application Support/touchbar-layers/settings.json` turns it off (then restart the app:
-  `launchctl bootout gui/$(id -u)/com.touchbarlayers.app; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.touchbarlayers.app.plist`).
+  `~/Library/Application Support/aiintouchbar/settings.json` turns it off (then restart the app:
+  `launchctl bootout gui/$(id -u)/com.aiintouchbar.app; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.aiintouchbar.app.plist`).
 - There is also an **AI Limits** widget: click the date and time in the menu bar → Edit Widgets → search
   "AI Limits" and drag it in. Adding it is a GUI step for the user. If it doesn't appear, check
-  `pluginkit -m -p com.apple.widgetkit-extension | grep touchbarlayers`.
+  `pluginkit -m -p com.apple.widgetkit-extension | grep aiintouchbar`.
 - A background check asks Claude Code's smallest model for a one-letter reply every 10 minutes, about 144
   tiny requests a day against the user's plan. To change that, edit `StartInterval` in
-  `~/Library/LaunchAgents/com.touchbarlayers.claude-probe.plist`.
-- Your own layout lives in `~/Library/Application Support/touchbar-layers/profiles.json`. Updates never
+  `~/Library/LaunchAgents/com.aiintouchbar.claude-probe.plist`.
+- Your own layout lives in `~/Library/Application Support/aiintouchbar/profiles.json`. Updates never
   overwrite it. When updating an older install, its AI layer won't have the Gemini tile: offer to copy the `ai`
   profile from `config/profiles.json` into it (back up the user's file first).
+- An install made under the project's old name (touchbar-layers, `com.touchbarlayers.*`) is migrated by
+  `./scripts/install.sh` automatically: old background processes stop and settings move over. A widget the
+  user had placed has to be added again.
 
 ## Update or uninstall
 

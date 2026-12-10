@@ -1,7 +1,7 @@
 // Auto-detects the weather location via macOS Location Services.
 // Enabled only by "location.auto": true in settings.json (requires user consent:
 // macOS asks for permission once). Coordinates are rounded to 0.1° (~11 km)
-// and stored locally only: ~/Library/Application Support/touchbar-layers/location.json.
+// and stored locally only: ~/Library/Application Support/aiintouchbar/location.json.
 
 import AppKit
 import CoreLocation

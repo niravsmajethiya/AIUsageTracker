@@ -43,12 +43,12 @@ struct Config: Decodable {
 
 enum Paths {
     static let home = FileManager.default.homeDirectoryForCurrentUser
-    static let support = home.appendingPathComponent("Library/Application Support/touchbar-layers", isDirectory: true)
+    static let support = home.appendingPathComponent("Library/Application Support/aiintouchbar", isDirectory: true)
     static let state = support.appendingPathComponent("state.json")
-    static let quotaDir = home.appendingPathComponent("Library/Caches/touchbar-layers", isDirectory: true)
+    static let quotaDir = home.appendingPathComponent("Library/Caches/aiintouchbar", isDirectory: true)
     static let quota = quotaDir.appendingPathComponent("quota.json")
     static var config: URL {
-        if let p = ProcessInfo.processInfo.environment["TBL_CONFIG"] { return URL(fileURLWithPath: p) }
+        if let p = ProcessInfo.processInfo.environment["AITB_CONFIG"] { return URL(fileURLWithPath: p) }
         return support.appendingPathComponent("profiles.json")
     }
 }
@@ -86,11 +86,11 @@ enum Actions {
             // Restart the background collector: it polls right away (it enforces the 5-minute Claude limit itself).
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-            p.arguments = ["kickstart", "-k", "gui/\(getuid())/com.touchbarlayers.quota"]
+            p.arguments = ["kickstart", "-k", "gui/\(getuid())/com.aiintouchbar.quota"]
             try? p.run()
             log("refreshQuota requested")
         case "switchProfile":
-            if let id = a.profile { NotificationCenter.default.post(name: .tblSwitchProfile, object: id) }
+            if let id = a.profile { NotificationCenter.default.post(name: .aitbSwitchProfile, object: id) }
         default:
             log("unknown action \(a.action)")
         }
@@ -98,5 +98,5 @@ enum Actions {
 }
 
 extension Notification.Name {
-    static let tblSwitchProfile = Notification.Name("tbl.switchProfile")
+    static let aitbSwitchProfile = Notification.Name("aitb.switchProfile")
 }

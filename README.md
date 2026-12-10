@@ -1,4 +1,4 @@
-# touchbar-ai-monitor
+# AIinTouchBar
 
 ### Claude, Codex and Gemini limits, plus your active and waiting AI sessions, live on your MacBook Pro's Touch Bar.
 
@@ -20,25 +20,25 @@ Free and open source. No Keychain access, no tokens read or stored.
 ### With Claude Code (recommended for teammates)
 
 ```bash
-git clone https://github.com/niravmajethiya/touchbar-ai-monitor.git
-cd touchbar-ai-monitor
+git clone https://github.com/niravmajethiya/AIinTouchBar.git
+cd AIinTouchBar
 claude
 ```
 
-Then type `/install-touchbar-ai-monitor`, or just say "install this". The skill
-([.claude/skills/install-touchbar-ai-monitor](.claude/skills/install-touchbar-ai-monitor/SKILL.md)) checks
+Then type `/install-aiintouchbar`, or just say "install this". The skill
+([.claude/skills/install-aiintouchbar](.claude/skills/install-aiintouchbar/SKILL.md)) checks
 your Mac, asks before changing anything that's already set up, runs the installer, walks you through the
 three one-time clicks, and checks the result on your Touch Bar.
 
 ### By hand
 
 ```bash
-git clone https://github.com/niravmajethiya/touchbar-ai-monitor.git
-cd touchbar-ai-monitor
+git clone https://github.com/niravmajethiya/AIinTouchBar.git
+cd AIinTouchBar
 ./scripts/install.sh
 ```
 
-If you already have your own Claude Code status line, run `TBL_CHAIN_STATUSLINE=1 ./scripts/install.sh`.
+If you already have your own Claude Code status line, run `AITB_CHAIN_STATUSLINE=1 ./scripts/install.sh`.
 Your status line keeps working and also feeds the Touch Bar; uninstalling puts it back exactly as it was.
 
 Then, once:
@@ -48,7 +48,7 @@ Then, once:
 2. **Trust the probe folder in Claude Code** (for Claude limits). In Terminal:
 
    ```bash
-   cd ~/Library/Application\ Support/touchbar-layers/probe && claude
+   cd ~/Library/Application\ Support/aiintouchbar/probe && claude
    ```
 
    Sign in if asked, answer **Yes, I trust this folder** (an empty folder used only for limit checks), then
@@ -64,7 +64,7 @@ Running `install.sh` again updates everything in place and keeps your own layout
   binary. Tested on Apple Silicon; the Intel build compiles and links but hasn't been run on Intel hardware
   yet, so reports are welcome.
 - Command Line Tools for Xcode (`xcode-select --install`). They provide `/usr/bin/python3` and `swiftc`.
-- Node.js 18+ (nodejs.org, Homebrew on either chip, or set `TBL_NODE=/path/to/node`).
+- Node.js 18+ (nodejs.org, Homebrew on either chip, or set `AITB_NODE=/path/to/node`).
 - **Claude:** the Claude desktop app (it ships Claude Code) and a Pro, Max, Team or Enterprise plan.
 - **Codex** (optional): the `codex` CLI (`brew install --cask codex`), signed in with `codex login`. Without
   it the Codex tile shows `N/A`. Install the ChatGPT desktop app too (`brew install --cask chatgpt`) to get
@@ -140,7 +140,7 @@ Pick one or several in the gallery:
 Click the date and time in the menu bar, then **Edit Widgets**, search for *AI Limits* (from *TouchBar AI
 Monitor*) and drag a style into Notification Centre or onto the desktop. Needs macOS 13 or newer.
 
-The widget is sandboxed and can only read `~/Library/Caches/touchbar-layers/`. The app writes `widget.json`
+The widget is sandboxed and can only read `~/Library/Caches/aiintouchbar/`. The app writes `widget.json`
 there (the AI layer's providers and the session counts) and asks macOS to redraw the widget when limits or
 counts change. macOS limits how often widgets redraw, so the menu bar and Touch Bar stay the real-time view.
 
@@ -157,11 +157,11 @@ counts change. macOS limits how often widgets redraw, so the menu bar and Touch 
 ## How it works
 
 ```
-   ai-quota.mjs (Node, every 5 min) ──► ~/Library/Caches/touchbar-layers/*.json ──┐
+   ai-quota.mjs (Node, every 5 min) ──► ~/Library/Caches/aiintouchbar/*.json ──┐
      • Codex: codex app-server (JSON-RPC)            ▲                             │
      • Gemini: agy -p /usage                         │                             │
      • BTC / FX / weather                            │                             ▼
-   claude-probe.py (every 10 min) ──► Claude Code status line → rate_limits    TouchBarLayers.app (Swift,
+   claude-probe.py (every 10 min) ──► Claude Code status line → rate_limits    AIinTouchBar.app (Swift,
                                                                                universal) draws the layer
    ~/.claude/sessions/<pid>.json (written by Claude Code itself) ────────────► with the private Touch Bar API
    codex-sessions.mjs (every 2 s) ──► Codex daemon + agy sessions ──► codex-sessions.json ──┘
@@ -197,7 +197,7 @@ counts change. macOS limits how often widgets redraw, so the menu bar and Touch 
 
 ### Customize
 
-Your copies live in `~/Library/Application Support/touchbar-layers/` and updates never overwrite them. After
+Your copies live in `~/Library/Application Support/aiintouchbar/` and updates never overwrite them. After
 editing, pick any layer with <kbd>Fn</kbd> to reload.
 
 - **`profiles.json`**: layers, tiles and `appProfiles`. Tile types: `quota`, `sessions`, `appIcon`,
@@ -214,7 +214,7 @@ editing, pick any layer with <kbd>Fn</kbd> to reload.
 
 - **Keychain is never touched**, and no OAuth tokens are read or stored.
 - **Claude checks use your plan:** about 144 one-letter requests a day to the smallest model. Change
-  `StartInterval` in `~/Library/LaunchAgents/com.touchbarlayers.claude-probe.plist`, or remove that agent
+  `StartInterval` in `~/Library/LaunchAgents/com.aiintouchbar.claude-probe.plist`, or remove that agent
   to turn them off.
 - **Session counts are local:** only `status` and `pid` are read from Claude Code's session files.
   Nothing leaves your Mac.
@@ -240,15 +240,15 @@ not touch Node.js, your Claude Code sign-in, or the location permission.
 - **Ad-hoc signing.** The app is built locally and signed ad hoc. After a rebuild macOS may ask for the
   location permission again.
 - **Fn button order** is decided by macOS (alphabetical by title).
-- Internal names (`com.touchbarlayers.*`, `~/Library/Application Support/touchbar-layers`) stay as they are,
-  so existing installs update in place.
-- Code comments and installer messages are partly in Russian. Translations are welcome.
+- **Renamed from touchbar-layers.** Re-running `./scripts/install.sh` over an install made under the old name
+  stops its background processes and moves your settings, layout and Fn backup to the new
+  `~/Library/Application Support/aiintouchbar`. A widget you had placed needs to be added again.
 
 ## Development
 
 ```bash
 node --test test/*.test.mjs                      # unit tests for the data layer
-./scripts/build-app.sh                           # universal app into build/ (TBL_ARCHS="arm64" for one arch)
+./scripts/build-app.sh                           # universal app into build/ (AITB_ARCHS="arm64" for one arch)
 node ai-quota.mjs --once                         # one collection pass, prints a summary
 ```
 

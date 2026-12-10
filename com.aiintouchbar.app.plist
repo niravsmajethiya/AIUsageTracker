@@ -3,13 +3,13 @@
 <!-- App launch-at-login template: scripts/install.sh fills in the paths. -->
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.touchbarlayers.app</string>
+  <key>Label</key><string>com.aiintouchbar.app</string>
   <key>ProgramArguments</key>
-  <array><string>__APP__/Contents/MacOS/TouchBarLayers</string></array>
+  <array><string>__APP__/Contents/MacOS/AIinTouchBar</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>LimitLoadToSessionType</key><string>Aqua</string>
   <key>ProcessType</key><string>Interactive</string>
-  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/touchbar-layers-app.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/aiintouchbar-app.log</string>
 </dict>
 </plist>

@@ -3,7 +3,7 @@
 <!-- Template: scripts/install.sh fills in the paths. Checks Claude limits every 10 minutes. -->
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.touchbarlayers.claude-probe</string>
+  <key>Label</key><string>com.aiintouchbar.claude-probe</string>
   <key>ProgramArguments</key>
   <array>
     <string>/usr/bin/python3</string>
@@ -13,7 +13,7 @@
   <key>RunAtLoad</key><true/>
   <key>StartInterval</key><integer>600</integer>
   <key>ProcessType</key><string>Background</string>
-  <key>StandardOutPath</key><string>__HOME__/Library/Logs/touchbar-layers-claude-probe.log</string>
-  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/touchbar-layers-claude-probe.log</string>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/aiintouchbar-claude-probe.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/aiintouchbar-claude-probe.log</string>
 </dict>
 </plist>

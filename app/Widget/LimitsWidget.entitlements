@@ -6,7 +6,7 @@
   <key>com.apple.security.app-sandbox</key><true/>
   <key>com.apple.security.temporary-exception.files.home-relative-path.read-only</key>
   <array>
-    <string>/Library/Caches/touchbar-layers/</string>
+    <string>/Library/Caches/aiintouchbar/</string>
   </array>
 </dict>
 </plist>

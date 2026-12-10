@@ -153,7 +153,7 @@ enum MenuBarLimits {
 }
 
 // State for the Notification Centre widget (app/Widget): which providers to show and the session counts.
-// Written to ~/Library/Caches/touchbar-layers/widget.json, the one folder the sandboxed widget may read.
+// Written to ~/Library/Caches/aiintouchbar/widget.json, the one folder the sandboxed widget may read.
 enum WidgetState {
     private static var last = ""
     static func write(_ providers: [MenuBarProvider], sessions: SessionCounts) {

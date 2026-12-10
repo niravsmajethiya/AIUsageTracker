@@ -1,9 +1,9 @@
 // Notification Centre / desktop widget: AI usage limits and sessions.
-// A sandboxed WidgetKit extension inside TouchBarLayers.app (Contents/PlugIns/LimitsWidget.appex).
+// A sandboxed WidgetKit extension inside AIinTouchBar.app (Contents/PlugIns/LimitsWidget.appex).
 // It only reads files written by the collector and the app (read-only sandbox exceptions in
 // app/Widget/LimitsWidget.entitlements):
-//   ~/Library/Caches/touchbar-layers/quota.json      limits
-//   ~/Library/Caches/touchbar-layers/widget.json     providers to show + session counts (written by the app)
+//   ~/Library/Caches/aiintouchbar/quota.json      limits
+//   ~/Library/Caches/aiintouchbar/widget.json     providers to show + session counts (written by the app)
 // The app asks WidgetKit to reload when either changes; the timeline also refreshes every 15 minutes.
 
 import SwiftUI
@@ -40,7 +40,7 @@ enum WData {
         if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir { return String(cString: dir) }
         return NSHomeDirectory()
     }()
-    static let cache = URL(fileURLWithPath: home).appendingPathComponent("Library/Caches/touchbar-layers")
+    static let cache = URL(fileURLWithPath: home).appendingPathComponent("Library/Caches/aiintouchbar")
 
     static let iso: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()

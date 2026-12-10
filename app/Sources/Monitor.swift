@@ -1,5 +1,5 @@
 // Monitor profile widgets.
-// Rates and weather are written by the Node collector to ~/Library/Caches/touchbar-layers/monitor.json.
+// Rates and weather are written by the Node collector to ~/Library/Caches/aiintouchbar/monitor.json.
 // Time, VPN and battery are computed by the app itself: local data, no network.
 
 import AppKit

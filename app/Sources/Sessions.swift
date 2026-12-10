@@ -1,6 +1,6 @@
 // Sessions tile: how many Claude Code + Codex sessions are working and how many wait for you.
-// Codex: ~/Library/Caches/touchbar-layers/codex-sessions.json, written every 2 s by
-// scripts/codex-sessions.mjs (LaunchAgent com.touchbarlayers.codex-sessions); ignored when stale.
+// Codex: ~/Library/Caches/aiintouchbar/codex-sessions.json, written every 2 s by
+// scripts/codex-sessions.mjs (LaunchAgent com.aiintouchbar.codex-sessions); ignored when stale.
 // Claude: ~/.claude/sessions/<pid>.json, which every running Claude Code process
 // (Terminal and the Claude desktop app) keeps up to date. These files are internal to
 // Claude Code, not a documented interface, so unknown fields or values are ignored.

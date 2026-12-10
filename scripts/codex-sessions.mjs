@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Codex + Gemini session counter, plus Claude sessions waiting on a question (LaunchAgent com.touchbarlayers.codex-sessions).
+// Codex + Gemini session counter, plus Claude sessions waiting on a question (LaunchAgent com.aiintouchbar.codex-sessions).
 // Every 2 s:
 //  - Codex: find running Codex sessions; if there are any, ask the local Codex app-server daemon
 //    (WebSocket on its Unix socket) for loaded threads and their status.
@@ -8,7 +8,7 @@
 //  - Claude Code: a session whose turn ended with a question for the user is "idle" in
 //    ~/.claude/sessions/<pid>.json; the end of its transcript shows it is really waiting (lib/claude-ask-core.mjs).
 //    The app counts Claude's own busy/waiting statuses; this adds those idle-but-asking sessions to "waiting".
-// Writes ~/Library/Caches/touchbar-layers/codex-sessions.json = { active, waiting, codex, gemini, updatedAt, error? }
+// Writes ~/Library/Caches/aiintouchbar/codex-sessions.json = { active, waiting, codex, gemini, updatedAt, error? }
 // where active is Codex + Gemini and waiting is Codex + Claude sessions asking a question.
 // Read-only: it never starts the daemon, sends prompts, or reads conversation content.
 //   node codex-sessions.mjs          run forever
@@ -27,7 +27,7 @@ import { lastTurnAsksUser, parseTail } from '../lib/claude-ask-core.mjs';
 const run = promisify(execFile);
 const HOME = os.homedir();
 const SOCK = path.join(HOME, '.codex/app-server-control/app-server-control.sock');
-const OUT_DIR = path.join(HOME, 'Library/Caches/touchbar-layers');
+const OUT_DIR = path.join(HOME, 'Library/Caches/aiintouchbar');
 const OUT = path.join(OUT_DIR, 'codex-sessions.json');
 const INTERVAL_MS = 2000;
 
@@ -111,7 +111,7 @@ function wsSession(sockPath, timeoutMs = 5000) {
 async function loadedThreads() {
   const ws = await wsSession(SOCK);
   try {
-    await ws.call('initialize', { clientInfo: { name: 'touchbar-ai-monitor', title: 'TouchBar AI Monitor', version: '0.1.0' } });
+    await ws.call('initialize', { clientInfo: { name: 'aiintouchbar', title: 'AIinTouchBar', version: '0.1.0' } });
     ws.notify('initialized');
     const ids = (await ws.call('thread/loaded/list', {}))?.data ?? [];
     const threads = [];

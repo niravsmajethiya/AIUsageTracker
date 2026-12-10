@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# Checks Claude limits every 10 minutes (LaunchAgent com.touchbarlayers.claude-probe).
+# Checks Claude limits every 10 minutes (LaunchAgent com.aiintouchbar.claude-probe).
 # Runs Claude Code in a pseudo-terminal with a tiny prompt on the lightest model.
 # After the reply, Claude Code itself invokes the status line (scripts/claude-statusline.mjs),
 # which writes the remaining limits to the cache. No tokens are read or written here: Claude Code keeps the login itself.
@@ -7,10 +7,10 @@ import os, pty, select, signal, time, re, sys
 
 HOME = os.path.expanduser('~')
 CLI = os.path.join(HOME, '.local/bin/claude')
-OUT = os.path.join(HOME, 'Library/Caches/touchbar-layers/claude-statusline.json')
+OUT = os.path.join(HOME, 'Library/Caches/aiintouchbar/claude-statusline.json')
 # A separate empty folder. The user confirms trusting it once, themselves (see README);
 # we never answer the "trust this folder?" prompt ourselves.
-WORK = os.environ.get('TBL_PROBE_DIR', os.path.join(HOME, 'Library/Application Support/touchbar-layers/probe'))
+WORK = os.environ.get('AITB_PROBE_DIR', os.path.join(HOME, 'Library/Application Support/aiintouchbar/probe'))
 os.makedirs(WORK, exist_ok=True)
 DEBUG = '--debug' in sys.argv
 
