@@ -125,6 +125,9 @@ Troubleshooting:
   wait); click it for reset times and a refresh button. `"menuBar": {"enabled": false}` in
   `~/Library/Application Support/touchbar-layers/settings.json` turns it off (then restart the app:
   `launchctl bootout gui/$(id -u)/com.touchbarlayers.app; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.touchbarlayers.app.plist`).
+- There is also an **AI Limits** widget: click the date and time in the menu bar → Edit Widgets → search
+  "AI Limits" and drag it in. Adding it is a GUI step for the user. If it doesn't appear, check
+  `pluginkit -m -p com.apple.widgetkit-extension | grep touchbarlayers`.
 - A background check asks Claude Code's smallest model for a one-letter reply every 10 minutes, about 144
   tiny requests a day against the user's plan. To change that, edit `StartInterval` in
   `~/Library/LaunchAgents/com.touchbarlayers.claude-probe.plist`.

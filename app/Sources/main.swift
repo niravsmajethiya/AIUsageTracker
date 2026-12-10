@@ -306,10 +306,14 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
 
     // MARK: limit data
 
+    private var quotaStamp: Date?
     func refreshQuota() {
         let cache = QuotaLogic.load()
         quotaViews.forEach { $0.update(cache) }
         updateStatusTitle(cache)
+        // New limits on disk: let the widget redraw.
+        let stamp = (try? FileManager.default.attributesOfItem(atPath: Paths.quota.path))?[.modificationDate] as? Date
+        if stamp != quotaStamp { quotaStamp = stamp; WidgetState.reload() }
     }
 
     func refreshMonitorData() {
@@ -332,7 +336,7 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
     func refreshSessions() {
         let c = ClaudeSessions.load()
         sessionViews.forEach { $0.update(c) }
-        if c != sessions { sessions = c; updateStatusTitle() }
+        if c != sessions { sessions = c; updateStatusTitle(); WidgetState.write(menuBarProviders, sessions: c) }
         guard c.waiting != waiting else { return }
         waiting = c.waiting
         let id = resolved()
@@ -407,6 +411,7 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
         guard let si = statusItem else { return }
         if si.menu == nil { let m = NSMenu(); m.delegate = self; si.menu = m }
         updateStatusTitle()
+        WidgetState.write(menuBarProviders, sessions: sessions)
     }
 
     var menuBarProviders: [MenuBarProvider] { sessionsProfile.map { MenuBarLimits.providers(in: profile($0)) } ?? [] }
@@ -415,7 +420,8 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
     func updateStatusTitle(_ cache: QuotaCache? = nil) {
         guard let button = statusItem?.button else { return }
         let t = menuBarLimits
-            ? MenuBarLimits.title(menuBarProviders, cache: cache ?? QuotaLogic.load(), sessions: sessions)
+            ? MenuBarLimits.title(menuBarProviders, cache: cache ?? QuotaLogic.load(), sessions: sessions,
+                                  dark: button.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
             : NSAttributedString(string: "TB·\(profile(active)?.name ?? active)")
         guard t != lastTitle else { return }
         lastTitle = t

@@ -84,6 +84,8 @@ trap 'echo "Install failed, restoring background processes" >&2; start_agents' E
 AGENT_LIST="quota app codex-sessions claude-probe"  # if something fails before step 6, bring back what was running
 for a in app quota codex-sessions claude-probe; do launchctl bootout "gui/$UIDN/com.touchbarlayers.$a" 2>/dev/null || true; done
 rm -rf "$APP" "$RUNTIME"; mv "$APP.new" "$APP"; mv "$RUNTIME.new" "$RUNTIME"
+# A widget already on screen keeps running the old build: stop it, macOS starts the new one.
+pkill -f "TouchBarLayers.app/Contents/PlugIns/LimitsWidget.appex" 2>/dev/null || true
 
 render() { sed -e "s#__NODE__#$NODE#g" -e "s#__DIR__#$RUNTIME#g" -e "s#__APP__#$APP#g" -e "s#__HOME__#$HOME#g" "$1" > "$2"; }
 for a in app quota codex-sessions claude-probe; do render "$ROOT/com.touchbarlayers.$a.plist" "$AGENTS/com.touchbarlayers.$a.plist"; done

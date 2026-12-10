@@ -112,15 +112,36 @@ Tap a logo or limit to open that app; long-press a limit to refresh it now.
 ## In the menu bar too
 
 The same limits sit in the macOS menu bar, next to the clock: each provider of the AI layer with its icon and
-% left per window, plus an orange ⏳ with the number of sessions waiting for you. Plenty left reads as plain
+% left and time until reset per window ("5h 82% 17m  7d 62% 3d23h"), plus an orange ⏳ with the number of
+sessions waiting for you. Plenty left reads as plain
 text; yellow, orange and red appear as a limit runs low, and `~` marks old data.
 
-![Menu bar: Claude 88% (5h) 63% (7d), one session waiting](docs/screens/menu-bar.png)
+![Menu bar: Claude 5h 82% resets in 17m, 7d 62% resets in 3d 23h](docs/screens/menu-bar.png)
 
 Click it for every window with its reset time ("5h  88% left  resets in 2h 35m (Thu 15:30)"), active and
 waiting sessions, **Refresh limits now**, the Touch Bar layer picker and Quit. It shows the providers of your
 AI layer, so removing a tile there removes it here as well. Turn it off with `"menuBar": {"enabled": false}`
 in `settings.json` (the item then just shows the current layer name).
+
+## Notification Centre widget
+
+Three widget styles show the same limits with "resets in …" countdowns, plus active and waiting sessions.
+Pick one or several in the gallery:
+
+| Style | Sizes | Looks like |
+|---|---|---|
+| **AI Limits · Bars** | small, medium, large | % left and a bar per window |
+| **AI Limits · Speedometer** | small, medium, large | a red-to-green gauge per window with a needle at the % left |
+| **AI Limits · Rings** | small, medium | concentric rings, one colour per window, with a legend |
+
+<img src="docs/screens/widget-speedometer.png" width="364" alt="Speedometer widget, medium"> <img src="docs/screens/widget-rings.png" width="170" alt="Rings widget, small">
+
+Click the date and time in the menu bar, then **Edit Widgets**, search for *AI Limits* (from *TouchBar AI
+Monitor*) and drag a style into Notification Centre or onto the desktop. Needs macOS 13 or newer.
+
+The widget is sandboxed and can only read `~/Library/Caches/touchbar-layers/`. The app writes `widget.json`
+there (the AI layer's providers and the session counts) and asks macOS to redraw the widget when limits or
+counts change. macOS limits how often widgets redraw, so the menu bar and Touch Bar stay the real-time view.
 
 ## More layers
 
@@ -229,6 +250,7 @@ node ai-quota.mjs --once                         # one collection pass, prints a
 ```
 .claude/skills/     Claude Code install skill
 app/Sources/        Swift app: private Touch Bar wrapper, layers, tiles, menu bar limits (MenuBar.swift)
+app/Widget/         Notification Centre widget (WidgetKit extension, sandboxed)
 ai-quota.mjs        collector daemon (Claude status line file, Codex, Gemini, market data, weather)
 scripts/codex-sessions.mjs   Codex + Gemini active / waiting session counter
 lib/                pure functions, covered by tests
