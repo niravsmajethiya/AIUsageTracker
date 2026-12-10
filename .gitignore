@@ -1,0 +1,31 @@
+# Кэш и логи сборщика
+*.log
+logs/
+cache/
+quota.json
+*.cache.json
+
+# Любые сырые ответы API и образцы с личными данными.
+# В git попадают только обезличенные образцы: docs/samples/*.sanitized.json
+docs/samples/*
+!docs/samples/*.sanitized.json
+!docs/samples/README.md
+raw/
+*.raw.json
+
+# Секреты на всякий случай
+*.token
+.env
+.env.*
+auth.json
+credentials*.json
+
+# macOS
+.DS_Store
+build/
+
+# Личные настройки разработчика: только локально
+config/personal/
+
+# Locally built or downloaded app bundles (install.sh builds from source)
+prebuilt/
