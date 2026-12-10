@@ -43,7 +43,7 @@ final class TapView: NSView {
     @objc func long(_ g: NSPressGestureRecognizer) { if g.state == .began { Actions.run(onLong) } }
 }
 
-final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
+final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDelegate {
     static let trayId = "com.touchbarlayers.tray"
     let notifyName = "com.touchbarlayers.profile-changed"
     let placement = Int(ProcessInfo.processInfo.environment["TBL_PLACEMENT"] ?? "") ?? 1
@@ -55,6 +55,8 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     var bar: NSTouchBar?
     var trayItem: NSCustomTouchBarItem?
     var statusItem: NSStatusItem?
+    var sessions = SessionCounts()     // last counts, for the menu bar
+    let menuBarLimits = MenuBarLimits.enabledInSettings()
     var notifyToken: Int32 = 0
     var quotaViews: [QuotaView] = []
     var valueViews: [ValueView] = []
@@ -305,9 +307,9 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     // MARK: limit data
 
     func refreshQuota() {
-        guard !quotaViews.isEmpty else { return }
         let cache = QuotaLogic.load()
         quotaViews.forEach { $0.update(cache) }
+        updateStatusTitle(cache)
     }
 
     func refreshMonitorData() {
@@ -330,6 +332,7 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     func refreshSessions() {
         let c = ClaudeSessions.load()
         sessionViews.forEach { $0.update(c) }
+        if c != sessions { sessions = c; updateStatusTitle() }
         guard c.waiting != waiting else { return }
         waiting = c.waiting
         let id = resolved()
@@ -398,22 +401,55 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
         updateStatusMenu()
     }
 
+    // The menu bar item: usage limits of the AI layer's providers (or just the layer name if turned off).
+    // Its menu is rebuilt each time it opens (menuNeedsUpdate), so it is always current.
     func updateStatusMenu() {
         guard let si = statusItem else { return }
-        si.button?.title = "TB·\(profile(active)?.name ?? active)"
-        let m = NSMenu()
+        if si.menu == nil { let m = NSMenu(); m.delegate = self; si.menu = m }
+        updateStatusTitle()
+    }
+
+    var menuBarProviders: [MenuBarProvider] { sessionsProfile.map { MenuBarLimits.providers(in: profile($0)) } ?? [] }
+
+    private var lastTitle: NSAttributedString?
+    func updateStatusTitle(_ cache: QuotaCache? = nil) {
+        guard let button = statusItem?.button else { return }
+        let t = menuBarLimits
+            ? MenuBarLimits.title(menuBarProviders, cache: cache ?? QuotaLogic.load(), sessions: sessions)
+            : NSAttributedString(string: "TB·\(profile(active)?.name ?? active)")
+        guard t != lastTitle else { return }
+        lastTitle = t
+        button.attributedTitle = t
+    }
+
+    func menuNeedsUpdate(_ m: NSMenu) {
+        m.removeAllItems()
+        if menuBarLimits {
+            MenuBarLimits.menuItems(menuBarProviders, cache: QuotaLogic.load(), sessions: sessions).forEach { m.addItem($0) }
+            let r = NSMenuItem(title: "Refresh limits now", action: #selector(refreshNow), keyEquivalent: "r")
+            r.target = self
+            m.addItem(r)
+            m.addItem(.separator())
+        }
+        let layers = NSMenuItem(title: "Touch Bar layer", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
         for p in config.profiles {
             let it = NSMenuItem(title: p.name, action: #selector(pick(_:)), keyEquivalent: "")
             it.representedObject = p.id
             it.target = self
             it.state = p.id == active ? .on : .off
-            m.addItem(it)
+            sub.addItem(it)
         }
+        layers.submenu = sub
+        m.addItem(layers)
         m.addItem(.separator())
         let q = NSMenuItem(title: "Quit (restore the standard Touch Bar)", action: #selector(quit), keyEquivalent: "q")
         q.target = self
         m.addItem(q)
-        si.menu = m
+    }
+
+    @objc func refreshNow() {
+        Actions.run(ActionConfig(action: "refreshQuota", app: nil, url: nil, profile: nil))
     }
 
     @objc func pick(_ sender: NSMenuItem) {

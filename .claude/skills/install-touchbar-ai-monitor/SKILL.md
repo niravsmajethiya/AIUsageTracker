@@ -121,6 +121,10 @@ Troubleshooting:
   for the user. Otherwise apps get their normal Touch Bar back. Hold **Fn** to pick another layer (Status,
   Apps, System Controls, Native).
 - Gemini sessions count towards `active` only; Antigravity has no waiting state to read yet.
+- The same limits also show in the macOS menu bar next to the clock (with an orange ⏳N while sessions
+  wait); click it for reset times and a refresh button. `"menuBar": {"enabled": false}` in
+  `~/Library/Application Support/touchbar-layers/settings.json` turns it off (then restart the app:
+  `launchctl bootout gui/$(id -u)/com.touchbarlayers.app; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.touchbarlayers.app.plist`).
 - A background check asks Claude Code's smallest model for a one-letter reply every 10 minutes, about 144
   tiny requests a day against the user's plan. To change that, edit `StartInterval` in
   `~/Library/LaunchAgents/com.touchbarlayers.claude-probe.plist`.

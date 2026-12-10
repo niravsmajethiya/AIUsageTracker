@@ -109,6 +109,19 @@ every app; when nothing is waiting any more, the app's own Touch Bar comes back.
 
 Tap a logo or limit to open that app; long-press a limit to refresh it now.
 
+## In the menu bar too
+
+The same limits sit in the macOS menu bar, next to the clock: each provider of the AI layer with its icon and
+% left per window, plus an orange ⏳ with the number of sessions waiting for you. Plenty left reads as plain
+text; yellow, orange and red appear as a limit runs low, and `~` marks old data.
+
+![Menu bar: Claude 88% (5h) 63% (7d), one session waiting](docs/screens/menu-bar.png)
+
+Click it for every window with its reset time ("5h  88% left  resets in 2h 35m (Thu 15:30)"), active and
+waiting sessions, **Refresh limits now**, the Touch Bar layer picker and Quit. It shows the providers of your
+AI layer, so removing a tile there removes it here as well. Turn it off with `"menuBar": {"enabled": false}`
+in `settings.json` (the item then just shows the current layer name).
+
 ## More layers
 
 | Fn button | What the Touch Bar shows |
@@ -168,7 +181,7 @@ editing, pick any layer with <kbd>Fn</kbd> to reload.
   `color`) if one is set. A `quota` tile takes `provider` (`claude`, `codex`, `gemini`) and `compact`.
 - **Market tiles**: `{ "type": "value", "label": "ETH", "source": "crypto:ETH", "format": "usd" }`, or
   `fx:EUR/USD` with `"format": "rate"`.
-- **`settings.json`**: weather location. `"location": {"auto": true}` follows your Mac, or set `"auto":
+- **`settings.json`**: `"menuBar": {"enabled": true}` shows the limits in the menu bar. Weather location: `"location": {"auto": true}` follows your Mac, or set `"auto":
   false` with a fixed `"weather": {"name": "Berlin", "lat": 52.52, "lon": 13.41}`.
 
 ## Privacy and costs
@@ -215,7 +228,7 @@ node ai-quota.mjs --once                         # one collection pass, prints a
 
 ```
 .claude/skills/     Claude Code install skill
-app/Sources/        Swift app: private Touch Bar wrapper, layers, tiles (Sessions.swift = sessions tile)
+app/Sources/        Swift app: private Touch Bar wrapper, layers, tiles, menu bar limits (MenuBar.swift)
 ai-quota.mjs        collector daemon (Claude status line file, Codex, Gemini, market data, weather)
 scripts/codex-sessions.mjs   Codex + Gemini active / waiting session counter
 lib/                pure functions, covered by tests
