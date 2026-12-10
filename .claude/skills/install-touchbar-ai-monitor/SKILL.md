@@ -110,7 +110,8 @@ Troubleshooting:
 - **Gemini shows `N/A`:** `agy_not_found` in quota.json means the Antigravity CLI is missing; any other error
   usually means it isn't signed in. Run `agy -p /usage --output-format json` to see what it says.
 - **Counts look wrong:** Claude counts come from `~/.claude/sessions/*.json` (`busy` = active,
-  `waiting` = waiting, live processes only). Codex and Gemini counts come from
+  `waiting` = waiting, live processes only; an `idle` session whose last turn asked the user a question
+  also counts as waiting, see `claude.asking`). Codex and Gemini counts come from
   `~/Library/Caches/touchbar-layers/codex-sessions.json`; run
   `"$NODE" "$HOME/Library/Application Support/touchbar-layers/runtime/scripts/codex-sessions.mjs" --once` to
   see them, and check `~/Library/Logs/touchbar-layers-codex-sessions.log`.

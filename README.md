@@ -97,7 +97,8 @@ remaining-share bar back.
 
 **Sessions.** `active` counts Claude Code, Codex and Gemini (Antigravity CLI) sessions that are working on a
 turn, and turns green above zero. `waiting` counts Claude Code and Codex sessions stopped until you respond:
-approval prompts and questions. It turns orange as soon as one is waiting. Antigravity doesn't expose a
+approval prompts and questions, plus Claude sessions whose turn **ended by asking you something** (a question
+with buttons in the Claude app, an unanswered question or plan approval, or a final message ending in `?`). It turns orange as soon as one is waiting. Antigravity doesn't expose a
 waiting state yet, so Gemini sessions only count towards `active`. Both include Claude Code in Terminal and
 the Claude desktop app, plus Codex and Antigravity sessions in Terminal, and refresh every second (Codex and
 Gemini every 2 seconds).
@@ -177,6 +178,10 @@ counts change. macOS limits how often widgets redraw, so the menu bar and Touch 
   `busy`, `waiting` or `idle`. The app reads these every second and skips processes that have exited. This
   is an internal Claude Code file, not a documented interface: if a future version changes it, the tile
   shows 0 instead of failing.
+- **Questions at the end of a turn.** Claude Code marks a session `idle` once its turn ends, even when that
+  turn ended with a question for you. For idle sessions `codex-sessions.mjs` reads the end of the session's
+  transcript (`~/.claude/projects/…/<session>.jsonl`, read-only, last 1 MB) and counts it as waiting until you
+  reply. Only the shape of the last turn is used; nothing is stored or sent anywhere.
 - **Codex sessions.** Codex runs a shared local app-server daemon that knows each session's status
   (`active`, with `waitingOnApproval` / `waitingOnUserInput` flags, or `idle`). `codex-sessions.mjs` asks it
   over its Unix socket every 2 seconds, but only while a `codex` process is running, and counts a session only

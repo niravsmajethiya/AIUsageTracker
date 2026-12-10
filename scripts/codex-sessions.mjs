@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-// Codex + Gemini session counter (LaunchAgent com.touchbarlayers.codex-sessions).
+// Codex + Gemini session counter, plus Claude sessions waiting on a question (LaunchAgent com.touchbarlayers.codex-sessions).
 // Every 2 s:
 //  - Codex: find running Codex sessions; if there are any, ask the local Codex app-server daemon
 //    (WebSocket on its Unix socket) for loaded threads and their status.
 //  - Gemini (Antigravity CLI): find running `agy` sessions, the conversation database each one holds
 //    open, and the status of its newest step (generating or running a tool = active).
+//  - Claude Code: a session whose turn ended with a question for the user is "idle" in
+//    ~/.claude/sessions/<pid>.json; the end of its transcript shows it is really waiting (lib/claude-ask-core.mjs).
+//    The app counts Claude's own busy/waiting statuses; this adds those idle-but-asking sessions to "waiting".
 // Writes ~/Library/Caches/touchbar-layers/codex-sessions.json = { active, waiting, codex, gemini, updatedAt, error? }
-// where active/waiting are the Codex + Gemini totals.
+// where active is Codex + Gemini and waiting is Codex + Claude sessions asking a question.
 // Read-only: it never starts the daemon, sends prompts, or reads conversation content.
 //   node codex-sessions.mjs          run forever
 //   node codex-sessions.mjs --once   one pass, print the result
@@ -19,6 +22,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isCodexSession, parseEtime, countCodexSessions } from '../lib/codex-sessions-core.mjs';
 import { isAntigravitySession, conversationIds, countGeminiActive } from '../lib/gemini-core.mjs';
+import { lastTurnAsksUser, parseTail } from '../lib/claude-ask-core.mjs';
 
 const run = promisify(execFile);
 const HOME = os.homedir();
@@ -140,6 +144,52 @@ async function geminiActive(list) {
   return { active: countGeminiActive(statuses), sessions: pids.length };
 }
 
+// Idle Claude Code sessions whose last turn asked the user something.
+const CLAUDE_DIR = path.join(HOME, '.claude');
+const TAIL_BYTES = 1 << 20;
+const transcriptPath = new Map();   // sessionId → transcript file
+const askCache = new Map();         // file → { size, mtimeMs, asking }
+
+async function findTranscript(sid) {
+  const known = transcriptPath.get(sid);
+  if (known) { try { await fs.access(known); return known; } catch { transcriptPath.delete(sid); } }
+  const root = path.join(CLAUDE_DIR, 'projects');
+  for (const d of await fs.readdir(root).catch(() => [])) {
+    const f = path.join(root, d, `${sid}.jsonl`);
+    try { await fs.access(f); transcriptPath.set(sid, f); return f; } catch {}
+  }
+  return null;
+}
+
+async function transcriptAsks(file) {
+  const st = await fs.stat(file);
+  const hit = askCache.get(file);
+  if (hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs) return hit.asking;
+  const fh = await fs.open(file, 'r');
+  try {
+    const len = Math.min(st.size, TAIL_BYTES);
+    const buf = Buffer.alloc(len);
+    await fh.read(buf, 0, len, st.size - len);
+    const { asking } = lastTurnAsksUser(parseTail(buf.toString('utf8'), { cut: len < st.size }));
+    askCache.set(file, { size: st.size, mtimeMs: st.mtimeMs, asking });
+    return asking;
+  } finally { await fh.close(); }
+}
+
+async function claudeAsking() {
+  const dir = path.join(CLAUDE_DIR, 'sessions');
+  let asking = 0;
+  for (const f of await fs.readdir(dir).catch(() => [])) {
+    if (!f.endsWith('.json')) continue;
+    let s; try { s = JSON.parse(await fs.readFile(path.join(dir, f), 'utf8')); } catch { continue; }
+    if (s.status !== 'idle' || s.kind === 'daemon' || !s.sessionId || !s.pid) continue;
+    try { process.kill(s.pid, 0); } catch (e) { if (e.code !== 'EPERM') continue; }
+    const file = await findTranscript(s.sessionId);
+    if (file && await transcriptAsks(file).catch(() => false)) asking++;
+  }
+  return asking;
+}
+
 async function pass() {
   const list = await processList();
   const procs = await codexProcesses(list);
@@ -150,9 +200,12 @@ async function pass() {
   }
   let gemini = { active: 0, sessions: 0 };
   try { gemini = await geminiActive(list); } catch (e) { gemini = { active: 0, sessions: 0, error: String(e.message ?? e) }; }
+  let asking = 0;
+  try { asking = await claudeAsking(); } catch (e) { codex.error ??= String(e.message ?? e); }
   const error = [codex.error, gemini.error].filter(Boolean).join('; ') || undefined;
   return {
-    active: codex.active + gemini.active, waiting: codex.waiting,
+    active: codex.active + gemini.active, waiting: codex.waiting + asking,
+    claude: { asking },
     codex: { active: codex.active, waiting: codex.waiting, sessions: procs.length },
     gemini: { active: gemini.active, sessions: gemini.sessions },
     ...(error ? { error } : {}), updatedAt: new Date().toISOString(),
