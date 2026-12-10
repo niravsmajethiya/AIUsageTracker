@@ -1,6 +1,6 @@
 # AIUsageTracker
 
-### Claude, Codex and Gemini limits, plus your active and waiting AI sessions, live on your MacBook Pro's Touch Bar.
+### Claude, Codex and Gemini limits, plus your active and waiting AI sessions, live in your Mac's menu bar, a Notification Centre widget and the MacBook Pro Touch Bar.
 
 See how much of your Claude, Codex and Gemini plans is left and when each window resets. Also see how many AI
 sessions are working right now and how many are **waiting for your approval**, without switching windows.
@@ -10,7 +10,8 @@ a session is waiting for you**, so you know to go back and answer. Otherwise eac
 
 ![The AI layer: Claude limits | Codex limits | Gemini limits, then active and waiting sessions](docs/screens/ai-layer.png)
 
-Works on **Apple Silicon (M1–M4…) and Intel** MacBook Pros with a Touch Bar, macOS 12 or newer.
+Works on **any Mac with macOS 12 or newer**, Apple Silicon (M1–M4…) or Intel. The menu bar limits and the widget
+work everywhere; the Touch Bar layers are added only on MacBook Pros that have a Touch Bar.
 Free and open source. No Keychain access, no tokens read or stored.
 
 ---
@@ -60,9 +61,13 @@ Running `install.sh` again updates everything in place and keeps your own layout
 
 ## Requirements
 
-- MacBook Pro with a Touch Bar, **Apple Silicon or Intel**, **macOS 12+**. The app is built as a universal
-  binary. Tested on Apple Silicon; the Intel build compiles and links but hasn't been run on Intel hardware
-  yet, so reports are welcome.
+- Any Mac, **Apple Silicon or Intel**, **macOS 12+** (the widget needs macOS 13+). The app is built as a
+  universal binary. Tested on Apple Silicon; the Intel build compiles and links but hasn't been run on Intel
+  hardware yet, so reports are welcome.
+- **No Touch Bar?** (MacBook Air, iMac, Mac mini, MacBook Pros from 2023 on.) The installer detects this and
+  sets up the menu bar limits and the widget only: no Fn buttons, and the Touch Bar settings are left alone.
+  The detection reads the Touch Bar hardware from the IORegistry. To force it, put `"touchBar": "on"` or
+  `"off"` in `~/Library/Application Support/aiusagetracker/settings.json` (default `"auto"`).
 - Command Line Tools for Xcode (`xcode-select --install`). They provide `/usr/bin/python3` and `swiftc`.
 - Node.js 18+ (nodejs.org, Homebrew on either chip, or set `AIUSAGE_NODE=/path/to/node`).
 - **Claude:** the Claude desktop app (it ships Claude Code) and a Pro, Max, Team or Enterprise plan.
@@ -120,9 +125,10 @@ text; yellow, orange and red appear as a limit runs low, and `~` marks old data.
 ![Menu bar: Claude 5h 82% resets in 17m, 7d 62% resets in 3d 23h](docs/screens/menu-bar.png)
 
 Click it for every window with its reset time ("5h  88% left  resets in 2h 35m (Thu 15:30)"), active and
-waiting sessions, **Refresh limits now**, the Touch Bar layer picker and Quit. It shows the providers of your
-AI layer, so removing a tile there removes it here as well. Turn it off with `"menuBar": {"enabled": false}`
-in `settings.json` (the item then just shows the current layer name).
+waiting sessions, **Refresh limits now**, the Touch Bar layer picker (on Macs with a Touch Bar) and Quit. It
+shows the providers of your AI layer, so removing a tile there removes it here as well. On a Touch Bar Mac,
+turn it off with `"menuBar": {"enabled": false}` in `settings.json` (the item then just shows the current layer
+name). Without a Touch Bar the limits always show, since the menu bar is where they live.
 
 ## Notification Centre widget
 

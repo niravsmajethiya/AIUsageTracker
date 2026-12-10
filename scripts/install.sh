@@ -68,14 +68,7 @@ set -- "${ARGS[@]+"${ARGS[@]}"}"
 
 mkdir -p "$SUPPORT/bin" "$SUPPORT/backup" "$SUPPORT/probe" "$AGENTS" "$HOME/Library/Logs"
 
-# 1. Back up the standard Fn settings once, before the first change.
-BK="$SUPPORT/backup/touchbar.agent.plist"
-if [ ! -f "$BK" ]; then
-  defaults export com.apple.touchbar.agent "$BK" 2>/dev/null || /usr/bin/python3 -I -c "import plistlib;plistlib.dump({},open('$BK','wb'))"
-  say "saved the original Touch Bar settings"
-fi
-
-# 2. App.
+# 1. App.
 if [ -d "$PREBUILT" ]; then
   say "app: using the prebuilt release"
   rm -rf "$APP.new" && cp -R "$PREBUILT" "$APP.new"
@@ -83,6 +76,21 @@ else
   say "building the app"
   "$ROOT/scripts/build-app.sh" >/dev/null
   rm -rf "$APP.new" && cp -R "$ROOT/build/AIUsageTracker.app" "$APP.new"
+fi
+
+# 2. Touch Bar or not. Only MacBook Pros from 2016-2022 have one; elsewhere the menu bar and the widget
+#    work as usual and nothing of the Touch Bar is touched (override: settings.json "touchBar", AIUSAGE_TOUCHBAR=on|off).
+if "$APP.new/Contents/MacOS/AIUsageTracker" --has-touch-bar >/dev/null 2>&1; then
+  HAS_TB=1
+  # Back up the standard Fn settings once, before the first change.
+  BK="$SUPPORT/backup/touchbar.agent.plist"
+  if [ ! -f "$BK" ]; then
+    defaults export com.apple.touchbar.agent "$BK" 2>/dev/null || /usr/bin/python3 -I -c "import plistlib;plistlib.dump({},open('$BK','wb'))"
+    say "saved the original Touch Bar settings"
+  fi
+else
+  HAS_TB=0
+  say "no Touch Bar on this Mac: installing the menu bar limits and the Notification Centre widget only"
 fi
 
 # 3. Working copy of the collector and scripts (the project folder can be moved after install).
@@ -95,7 +103,7 @@ cp "$ROOT/scripts/claude-statusline.mjs" "$ROOT/scripts/statusline-chain.sh" "$S
 [ -f "$SUPPORT/settings.json" ] || cp "$ROOT/config/settings.json" "$SUPPORT/settings.json"
 
 # 4. Stop the old agents, replace the files, start them again.
-#    If something fails later, the agents still come back up (trap) so the Touch Bar isn't left without the app.
+#    If something fails later, the agents still come back up (trap) so the Touch Bar / menu bar isn't left without the app.
 # Which agents to start. The Claude check is enabled only if the Claude Code status line is ours (see step 6).
 AGENT_LIST="quota app codex-sessions"
 start_agents() {
@@ -123,8 +131,15 @@ render() { sed -e "s#__NODE__#$NODE#g" -e "s#__DIR__#$RUNTIME#g" -e "s#__APP__#$
 for a in app quota codex-sessions claude-probe; do render "$ROOT/com.aiusagetracker.$a.plist" "$AGENTS/com.aiusagetracker.$a.plist"; done
 
 # 5. Fn menu buttons (identical existing ones are left alone, so their checkboxes are kept).
-say "Fn menu buttons"
-"$NODE" "$RUNTIME/scripts/make-quick-actions.mjs" "$@"
+if [ "$HAS_TB" = 1 ]; then
+  say "Fn menu buttons"
+  "$NODE" "$RUNTIME/scripts/make-quick-actions.mjs" "$@"
+else
+  # No Fn buttons without a Touch Bar (and remove any an earlier install made), but the layout is still
+  # needed: the menu bar and the widget show the providers of its AI layer.
+  [ -f "$SUPPORT/profiles.json" ] && [ "${1:-}" != "--reset-profiles" ] || cp "$ROOT/config/profiles.json" "$SUPPORT/profiles.json"
+  "$NODE" "$RUNTIME/scripts/make-quick-actions.mjs" --remove >/dev/null
+fi
 
 # 6. The claude command and the Claude Code status line.
 # Marker found in every version of our claude wrapper (scripts/claude-cli.sh), never in the real Claude binary.
@@ -190,7 +205,11 @@ esac
 trap - ERR
 start_agents
 verify_agents || exit 1
-say "done. If new Fn buttons appeared, turn them on: System Settings → General → Login Items & Extensions → Extensions → Quick Actions → Touch Bar."
+if [ "$HAS_TB" = 1 ]; then
+  say "done. If new Fn buttons appeared, turn them on: System Settings → General → Login Items & Extensions → Extensions → Quick Actions → Touch Bar."
+else
+  say "done. Limits are in the menu bar; add the widget from Notification Centre → Edit Widgets → AIUsageTracker."
+fi
 if [ "$MIGRATED" = 1 ]; then
   say "renamed to aiusagetracker. Claude Code trusts folders by path, so trust the moved Claude check folder once:"
   echo "    cd ~/Library/Application\\ Support/aiusagetracker/probe && claude    (answer Yes to trust, then /exit)"

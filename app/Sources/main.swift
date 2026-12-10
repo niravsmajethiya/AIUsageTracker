@@ -1,6 +1,7 @@
-// aiusagetracker: Touch Bar rendering adapter.
+// aiusagetracker: menu bar limits, widget data and (on Macs that have one) the Touch Bar.
 // Draws the selected profile over the system Touch Bar. The Native profile removes
 // our bar, and the Touch Bar goes back to the system and the active app.
+// On a Mac without a Touch Bar (see TouchBarHardware) nothing of the Touch Bar is touched.
 //
 // The profile is changed externally: aiusage-switch.sh writes state.json and posts the Darwin notification
 // com.aiusagetracker.profile-changed. Fn is handled by macOS itself (Quick Actions).
@@ -56,7 +57,9 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
     var trayItem: NSCustomTouchBarItem?
     var statusItem: NSStatusItem?
     var sessions = SessionCounts()     // last counts, for the menu bar
-    let menuBarLimits = MenuBarLimits.enabledInSettings()
+    // No Touch Bar (or no private API to draw on it): the menu bar and the widget are the whole app.
+    let touchBar = TouchBarHardware.present && PrivateTB.available
+    lazy var menuBarLimits = !touchBar || MenuBarLimits.enabledInSettings()
     var notifyToken: Int32 = 0
     var quotaViews: [QuotaView] = []
     var valueViews: [ValueView] = []
@@ -73,12 +76,15 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
     var tick: Timer?
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        guard PrivateTB.available else { log("private Touch Bar API not available"); NSApp.terminate(nil); return }
+        if !touchBar {
+            log(TouchBarHardware.present ? "private Touch Bar API not available: menu bar and widget only"
+                                         : "no Touch Bar on this Mac: menu bar and widget only")
+        }
         loadConfig()
         manual = readState() ?? config.defaultProfile
         active = resolved()
         setupStatusItem()
-        setupTray()
+        if touchBar { setupTray() }
 
         notify_register_dispatch(notifyName, &notifyToken, DispatchQueue.main) { [weak self] _ in self?.reloadState() }
         NotificationCenter.default.addObserver(forName: .aiusageSwitchProfile, object: nil, queue: .main) { [weak self] n in
@@ -103,8 +109,11 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
         tick = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.refreshQuota(); self?.refreshMonitorData() }
         // Time, VPN, battery: every 5 s.
         fastTick = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.refreshLocal() }
-        ensureFnSelectorInAllModes()
-        if LocationTracker.enabledInSettings() { location = LocationTracker(); location?.start() }
+        if touchBar {
+            ensureFnSelectorInAllModes()
+            // The location is only for the Touch Bar weather tile.
+            if LocationTracker.enabledInSettings() { location = LocationTracker(); location?.start() }
+        }
 
         apply()
         log("started, profile=\(active)")
@@ -196,6 +205,7 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
         if let old = bar { PrivateTB.dismiss(old); bar = nil }
         quotaViews = []; valueViews = []; clockViews = []; vpnViews = []; batteryViews = []; diskViews = []; weatherIcons = []; sessionViews = []
         updateStatusMenu()
+        guard touchBar else { return }
         let p = profile(active)
         setSystemMode(p?.native == true ? (p?.systemMode ?? "app") : "app")
         guard let p, p.native != true else {
@@ -351,6 +361,7 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
     static let tbDomain = "com.apple.touchbar.agent" as CFString
 
     func setSystemMode(_ mode: String) {
+        guard touchBar else { return }
         let cur = CFPreferencesCopyAppValue("PresentationModeGlobal" as CFString, App.tbDomain) as? String
         guard cur != mode else { return }
         CFPreferencesSetAppValue("PresentationModeGlobal" as CFString, mode as CFString, App.tbDomain)
@@ -437,19 +448,21 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
             m.addItem(r)
             m.addItem(.separator())
         }
-        let layers = NSMenuItem(title: "Touch Bar layer", action: nil, keyEquivalent: "")
-        let sub = NSMenu()
-        for p in config.profiles {
-            let it = NSMenuItem(title: p.name, action: #selector(pick(_:)), keyEquivalent: "")
-            it.representedObject = p.id
-            it.target = self
-            it.state = p.id == active ? .on : .off
-            sub.addItem(it)
+        if touchBar {
+            let layers = NSMenuItem(title: "Touch Bar layer", action: nil, keyEquivalent: "")
+            let sub = NSMenu()
+            for p in config.profiles {
+                let it = NSMenuItem(title: p.name, action: #selector(pick(_:)), keyEquivalent: "")
+                it.representedObject = p.id
+                it.target = self
+                it.state = p.id == active ? .on : .off
+                sub.addItem(it)
+            }
+            layers.submenu = sub
+            m.addItem(layers)
+            m.addItem(.separator())
         }
-        layers.submenu = sub
-        m.addItem(layers)
-        m.addItem(.separator())
-        let q = NSMenuItem(title: "Quit (restore the standard Touch Bar)", action: #selector(quit), keyEquivalent: "q")
+        let q = NSMenuItem(title: touchBar ? "Quit (restore the standard Touch Bar)" : "Quit", action: #selector(quit), keyEquivalent: "q")
         q.target = self
         m.addItem(q)
     }
@@ -463,17 +476,26 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
     }
 
     @objc func quit() {
-        setSystemMode("app")
-        if let b = bar { PrivateTB.dismiss(b) }
-        if let t = trayItem { PrivateTB.removeTrayItem(t) }
-        PrivateTB.setControlStripPresence(App.trayId, false)
+        if touchBar {
+            setSystemMode("app")
+            if let b = bar { PrivateTB.dismiss(b) }
+            if let t = trayItem { PrivateTB.removeTrayItem(t) }
+            PrivateTB.setControlStripPresence(App.trayId, false)
+        }
         NSApp.terminate(nil)
     }
 
     func applicationWillTerminate(_ n: Notification) {
+        guard touchBar else { return }
         if let b = bar { PrivateTB.dismiss(b) }
         PrivateTB.setControlStripPresence(App.trayId, false)
     }
+}
+
+// For the installer: exit 0 if this Mac has a Touch Bar (honours the settings / env override), 1 if not.
+if CommandLine.arguments.dropFirst().first == "--has-touch-bar" {
+    print(TouchBarHardware.present ? "yes" : "no")
+    exit(TouchBarHardware.present ? 0 : 1)
 }
 
 let app = NSApplication.shared

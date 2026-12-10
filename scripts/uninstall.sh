@@ -22,16 +22,16 @@ for a in app claude-probe codex-sessions quota; do
   done
 done
 
-say "restoring the standard Touch Bar and Fn settings"
 BK="$SUPPORT/backup/touchbar.agent.plist"
+# The installer saves this backup before its first Touch Bar change. No backup: a Mac without a Touch Bar,
+# where nothing was changed, so there is nothing to restore.
+if [ -f "$BK" ]; then
+say "restoring the standard Touch Bar and Fn settings"
 DRYFLAG=$DRY BK="$BK" /usr/bin/python3 -I - <<'PY'
 # Restore exactly what was there before install: if a key existed, write it back; if it didn't, delete it.
 import os, plistlib, subprocess
 dry = os.environ['DRYFLAG'] == '1'; bk = os.environ['BK']
-if os.path.exists(bk):
-    d = plistlib.load(open(bk, 'rb'))
-else:  # no backup: macOS defaults
-    d = {'PresentationModeGlobal': 'app', 'PresentationModeFnModes': {'app': 'fullControlStrip', 'fullControlStrip': 'app'}}
+d = plistlib.load(open(bk, 'rb'))
 def run(*cmd):
     print(('  [dry run] ' if dry else '  ') + ' '.join(cmd))
     if not dry: subprocess.run(cmd, stderr=subprocess.DEVNULL)
@@ -44,6 +44,7 @@ for key in ('PresentationModeGlobal', 'PresentationModeFnModes'):
     else:
         run('defaults', 'write', 'com.apple.touchbar.agent', key, str(d[key]))
 PY
+fi
 
 say "removing Fn menu buttons"
 TITLES=()

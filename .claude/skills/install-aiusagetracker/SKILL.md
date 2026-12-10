@@ -1,6 +1,6 @@
 ---
 name: install-aiusagetracker
-description: Install, update, check or uninstall AIUsageTracker on this Mac — Claude, Codex and Gemini usage limits plus active / waiting-for-approval session counts on the MacBook Pro Touch Bar. Use when the user asks to install or set up this repo, the Touch Bar monitor, or to fix a Touch Bar tile that shows N/A, a grey "~" value, or wrong counts.
+description: Install, update, check or uninstall AIUsageTracker on this Mac — Claude, Codex and Gemini usage limits plus active / waiting-for-approval session counts in the menu bar, a Notification Centre widget and (on MacBook Pros that have one) the Touch Bar. Works on any Mac with macOS 12+. Use when the user asks to install or set up this repo, the AI usage / limits monitor, or to fix a menu bar, widget or Touch Bar value that shows N/A, a grey "~" value, or wrong counts.
 ---
 
 # Install AIUsageTracker
@@ -17,7 +17,7 @@ Run these and report the results in one short list:
 ```bash
 sw_vers -productVersion          # needs 12.0 or newer
 uname -m                         # arm64 = Apple Silicon (M1–M4…), x86_64 = Intel; both are supported
-pgrep -x TouchBarServer >/dev/null && echo "Touch Bar: yes" || echo "Touch Bar: NOT FOUND"
+ioreg -l -w0 | grep -qE 'TouchBarUserDevice|dispdfr|Touch Bar (Display|Backlight)' && echo "Touch Bar: yes" || echo "Touch Bar: no (menu bar + widget only)"
 xcode-select -p && swiftc --version 2>&1 | head -1
 /usr/bin/python3 --version
 for n in "$AIUSAGE_NODE" "$HOME/.local/node/bin/node" /opt/homebrew/bin/node /usr/local/bin/node "$(command -v node)"; do [ -x "$n" ] && { echo "node: $n $("$n" --version)"; break; }; done
@@ -25,9 +25,12 @@ ls -d /Applications/Claude.app /Applications/ChatGPT.app 2>/dev/null; command -v
 command -v agy || ls /opt/homebrew/bin/agy /usr/local/bin/agy 2>/dev/null
 ```
 
+**No Touch Bar** (MacBook Air, iMac, Mac mini, newer MacBook Pros) is fine: carry on. The installer notices it
+and installs only the menu bar limits and the Notification Centre widget. It leaves the Touch Bar settings
+alone and creates no Fn buttons. Skip the Touch Bar parts of steps 4 and 5.
+
 Stop and tell the user what is missing if any of these fail:
 
-- **No Touch Bar:** this Mac has no Touch Bar, so there is nothing to show. Stop here.
 - **macOS older than 12:** not supported.
 - **No Command Line Tools (`xcode-select -p` fails or there is no `swiftc`):** ask the user to run
   `xcode-select --install`, finish the installer window, then tell you to continue. It opens a GUI dialog,
@@ -73,9 +76,9 @@ error output. Don't retry blindly.
 
 ## 4. One-time steps only the user can do
 
-Tell the user to do these three things, and wait until they say they are done:
+Tell the user to do these things, and wait until they say they are done (without a Touch Bar, only 2 and 4):
 
-1. **Turn on the Fn buttons:** System Settings → General → Login Items & Extensions → Extensions →
+1. **Turn on the Fn buttons** (Touch Bar only): System Settings → General → Login Items & Extensions → Extensions →
    Quick Actions → **Touch Bar**, and tick the five buttons. You may open the pane for them:
    `open "x-apple.systempreferences:com.apple.ExtensionsPreferences"`
 2. **Trust the probe folder in Claude Code** (needed for automatic Claude limit checks). In Terminal:
@@ -83,7 +86,9 @@ Tell the user to do these three things, and wait until they say they are done:
    cd ~/Library/Application\ Support/aiusagetracker/probe && claude
    ```
    Sign in if asked, choose **Yes, I trust this folder**, then type `/exit`.
-3. **Allow location** if macOS asks. It is used only for the weather on the Status layer.
+3. **Allow location** if macOS asks (Touch Bar only). It is used only for the weather on the Status layer.
+4. **Add the widget** (optional): click the date in the menu bar → **Edit Widgets** → search "AI Usage" →
+   pick Bars, Speedometer or Rings.
 
 ## 5. Verify
 
@@ -92,8 +97,11 @@ launchctl list | grep com.aiusagetracker        # expect app, quota, codex-sessi
 /usr/bin/python3 -I "$HOME/Library/Application Support/aiusagetracker/runtime/scripts/claude-probe.py"   # expect "... ok ..."
 NODE=$(/usr/bin/plutil -extract ProgramArguments.0 raw ~/Library/LaunchAgents/com.aiusagetracker.quota.plist)
 "$NODE" "$HOME/Library/Application Support/aiusagetracker/runtime/ai-quota.mjs" --once   # one collection pass; prints Claude/Codex windows or errors
-osascript -e 'tell application "Claude" to activate'; sleep 3; screencapture -x -b /tmp/touchbar.png
+osascript -e 'tell application "Claude" to activate'; sleep 3; screencapture -x -b /tmp/touchbar.png   # Touch Bar only
 ```
+
+Without a Touch Bar, check the menu bar instead: `grep "no Touch Bar" ~/Library/Logs/aiusagetracker-app.log`
+should print "menu bar and widget only", and the limits ("5h NN% … 7d NN% …") sit left of the menu bar icons.
 
 Open `/tmp/touchbar.png` with the Read tool and describe it. With Claude in front, the Touch Bar should show the
 Claude logo, `5h NN%` and `7d NN%` with reset times, `|`, Codex (icon or label) with its limits or `N/A`, `|`,
