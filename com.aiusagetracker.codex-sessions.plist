@@ -3,7 +3,7 @@
 <!-- Template: scripts/install.sh fills in the paths. Counts active / waiting Codex sessions every 2 s. -->
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.aiintouchbar.codex-sessions</string>
+  <key>Label</key><string>com.aiusagetracker.codex-sessions</string>
   <key>ProgramArguments</key>
   <array>
     <string>__NODE__</string>
@@ -14,6 +14,6 @@
   <key>ThrottleInterval</key><integer>30</integer>
   <key>ProcessType</key><string>Background</string>
   <key>LowPriorityIO</key><true/>
-  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/aiintouchbar-codex-sessions.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/aiusagetracker-codex-sessions.log</string>
 </dict>
 </plist>

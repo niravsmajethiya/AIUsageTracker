@@ -1,9 +1,9 @@
 // Notification Centre / desktop widget: AI usage limits and sessions.
-// A sandboxed WidgetKit extension inside AIinTouchBar.app (Contents/PlugIns/LimitsWidget.appex).
+// A sandboxed WidgetKit extension inside AIUsageTracker.app (Contents/PlugIns/LimitsWidget.appex).
 // It only reads files written by the collector and the app (read-only sandbox exceptions in
 // app/Widget/LimitsWidget.entitlements):
-//   ~/Library/Caches/aiintouchbar/quota.json      limits
-//   ~/Library/Caches/aiintouchbar/widget.json     providers to show + session counts (written by the app)
+//   ~/Library/Caches/aiusagetracker/quota.json      limits
+//   ~/Library/Caches/aiusagetracker/widget.json     providers to show + session counts (written by the app)
 // The app asks WidgetKit to reload when either changes; the timeline also refreshes every 15 minutes.
 
 import SwiftUI
@@ -40,7 +40,7 @@ enum WData {
         if let pw = getpwuid(getuid()), let dir = pw.pointee.pw_dir { return String(cString: dir) }
         return NSHomeDirectory()
     }()
-    static let cache = URL(fileURLWithPath: home).appendingPathComponent("Library/Caches/aiintouchbar")
+    static let cache = URL(fileURLWithPath: home).appendingPathComponent("Library/Caches/aiusagetracker")
 
     static let iso: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
@@ -224,14 +224,14 @@ struct LimitsView: View {
 
 struct LimitsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "AILimits", provider: Provider()) { entry in
+        StaticConfiguration(kind: "AIUsageTracker", provider: Provider()) { entry in
             if #available(macOS 14.0, *) {
                 LimitsView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
             } else {
                 LimitsView(entry: entry).padding()
             }
         }
-        .configurationDisplayName("AI Limits · Bars")
+        .configurationDisplayName("AI Usage · Bars")
         .description("Claude, Codex and Gemini usage left, reset times, and active / waiting sessions.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }

@@ -1,9 +1,9 @@
-// aiintouchbar: Touch Bar rendering adapter.
+// aiusagetracker: Touch Bar rendering adapter.
 // Draws the selected profile over the system Touch Bar. The Native profile removes
 // our bar, and the Touch Bar goes back to the system and the active app.
 //
-// The profile is changed externally: aitb-switch.sh writes state.json and posts the Darwin notification
-// com.aiintouchbar.profile-changed. Fn is handled by macOS itself (Quick Actions).
+// The profile is changed externally: aiusage-switch.sh writes state.json and posts the Darwin notification
+// com.aiusagetracker.profile-changed. Fn is handled by macOS itself (Quick Actions).
 
 import AppKit
 import notify
@@ -44,9 +44,9 @@ final class TapView: NSView {
 }
 
 final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDelegate {
-    static let trayId = "com.aiintouchbar.tray"
-    let notifyName = "com.aiintouchbar.profile-changed"
-    let placement = Int(ProcessInfo.processInfo.environment["AITB_PLACEMENT"] ?? "") ?? 1
+    static let trayId = "com.aiusagetracker.tray"
+    let notifyName = "com.aiusagetracker.profile-changed"
+    let placement = Int(ProcessInfo.processInfo.environment["AIUSAGE_PLACEMENT"] ?? "") ?? 1
 
     var config = Config(defaultProfile: "a", profiles: [])
     var active = "a"      // profile on screen right now
@@ -81,7 +81,7 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
         setupTray()
 
         notify_register_dispatch(notifyName, &notifyToken, DispatchQueue.main) { [weak self] _ in self?.reloadState() }
-        NotificationCenter.default.addObserver(forName: .aitbSwitchProfile, object: nil, queue: .main) { [weak self] n in
+        NotificationCenter.default.addObserver(forName: .aiusageSwitchProfile, object: nil, queue: .main) { [weak self] n in
             guard let self, let id = n.object as? String else { return }
             self.select(id)
         }
@@ -209,7 +209,7 @@ final class App: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDele
         b.defaultItemIdentifiers = (p.items ?? []).enumerated().compactMap { i, it in
             // Missing app: skip the icon, unless a label is set to show in its place (e.g. "Codex" before Codex is installed).
             if it.type == "appIcon", let app = it.app, !FileManager.default.fileExists(atPath: app), it.label == nil { return nil }
-            return it.type == "flexibleSpace" ? .flexibleSpace : NSTouchBarItem.Identifier("aitb.\(p.id).\(i)")
+            return it.type == "flexibleSpace" ? .flexibleSpace : NSTouchBarItem.Identifier("aiusage.\(p.id).\(i)")
         }
         bar = b
         PrivateTB.setControlStripPresence(App.trayId, true)

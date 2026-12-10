@@ -3,7 +3,7 @@
 <!-- Template: scripts/install.sh fills in the paths. -->
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.aiintouchbar.quota</string>
+  <key>Label</key><string>com.aiusagetracker.quota</string>
   <key>ProgramArguments</key>
   <array>
     <string>__NODE__</string>
@@ -16,6 +16,6 @@
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>60</integer>
   <key>ProcessType</key><string>Background</string>
-  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/aiintouchbar-quota.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/aiusagetracker-quota.log</string>
 </dict>
 </plist>

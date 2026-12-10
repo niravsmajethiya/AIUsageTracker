@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds AIinTouchBar.app (with its widget extension) into build/. Only swiftc from Xcode, no dependencies.
+# Builds AIUsageTracker.app (with its widget extension) into build/. Only swiftc from Xcode, no dependencies.
 # Universal binary: Apple Silicon (arm64) + Intel (x86_64), macOS 12+.
-# AITB_ARCHS="arm64" ./scripts/build-app.sh builds a single architecture.
+# AIUSAGE_ARCHS="arm64" ./scripts/build-app.sh builds a single architecture.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-APP="$ROOT/build/AIinTouchBar.app"
+APP="$ROOT/build/AIUsageTracker.app"
 MIN_MACOS="12.0"
-ARCHS="${AITB_ARCHS:-arm64 x86_64}"
+ARCHS="${AIUSAGE_ARCHS:-arm64 x86_64}"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$ROOT/app/Info.plist" "$APP/Contents/Info.plist"
@@ -14,10 +14,10 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 SLICES=()
 for arch in $ARCHS; do
-  swiftc -O -target "$arch-apple-macos$MIN_MACOS" "$ROOT"/app/Sources/*.swift -o "$TMP/AIinTouchBar-$arch"
-  SLICES+=("$TMP/AIinTouchBar-$arch")
+  swiftc -O -target "$arch-apple-macos$MIN_MACOS" "$ROOT"/app/Sources/*.swift -o "$TMP/AIUsageTracker-$arch"
+  SLICES+=("$TMP/AIUsageTracker-$arch")
 done
-lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/AIinTouchBar"
+lipo -create "${SLICES[@]}" -output "$APP/Contents/MacOS/AIUsageTracker"
 
 # Notification Centre widget (WidgetKit extension, macOS 13+), sandboxed, embedded in the app.
 WX="$APP/Contents/PlugIns/LimitsWidget.appex"

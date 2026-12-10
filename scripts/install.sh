@@ -1,53 +1,57 @@
 #!/bin/bash
-# Installs aiintouchbar. Safe to re-run: updates files and keeps the checkboxes in System Settings
+# Installs aiusagetracker. Safe to re-run: updates files and keeps the checkboxes in System Settings
 # as long as the Fn button titles haven't changed.
 #
 #   ./scripts/install.sh                    install or update (leaves your profiles.json layout alone)
 #   ./scripts/install.sh --reset-profiles   also restore the default layout from config/
 #
 # What gets installed (all inside the user's home folder only):
-#   ~/Library/Application Support/aiintouchbar/   app, working copy of the collector, settings, backup of the Fn settings
-#   ~/Library/LaunchAgents/com.aiintouchbar.*.plist   launch at login: app, collector, Claude check
+#   ~/Library/Application Support/aiusagetracker/   app, working copy of the collector, settings, backup of the Fn settings
+#   ~/Library/LaunchAgents/com.aiusagetracker.*.plist   launch at login: app, collector, Claude check
 #   ~/Library/Services/<Fn buttons>.workflow           Fn menu Quick Actions
 #   ~/.local/bin/claude                                 command for the Claude Code bundled in the Claude app
 #   ~/.claude/settings.json → statusLine                Claude Code status line (remaining limits)
 # Undo: ./scripts/uninstall.sh
 set -euo pipefail
+ARGS=("$@")
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SUPPORT="$HOME/Library/Application Support/aiintouchbar"
+SUPPORT="$HOME/Library/Application Support/aiusagetracker"
 RUNTIME="$SUPPORT/runtime"
-APP="$SUPPORT/AIinTouchBar.app"
+APP="$SUPPORT/AIUsageTracker.app"
 AGENTS="$HOME/Library/LaunchAgents"
-# Node.js: AITB_NODE, then the usual install locations, then PATH.
-NODE="${AITB_NODE:-}"
+# Node.js: AIUSAGE_NODE, then the usual install locations, then PATH.
+NODE="${AIUSAGE_NODE:-}"
 if [ -z "$NODE" ]; then
   for c in "$HOME/.local/node/bin/node" /opt/homebrew/bin/node /usr/local/bin/node; do [ -x "$c" ] && { NODE="$c"; break; }; done
 fi
 [ -n "$NODE" ] || NODE="$(command -v node || true)"
 # A prebuilt release app (prebuilt/) is installed without building; otherwise build from source.
-PREBUILT="$ROOT/prebuilt/AIinTouchBar.app"
+PREBUILT="$ROOT/prebuilt/AIUsageTracker.app"
 UIDN="$(id -u)"
 say() { printf '• %s\n' "$*"; }
 
-[ -n "$NODE" ] && [ -x "$NODE" ] || { echo "Node.js 18+ not found. Install Node (for example, from nodejs.org) or set its path in AITB_NODE." >&2; exit 1; }
+[ -n "$NODE" ] && [ -x "$NODE" ] || { echo "Node.js 18+ not found. Install Node (for example, from nodejs.org) or set its path in AIUSAGE_NODE." >&2; exit 1; }
 [ -x /usr/bin/python3 ] || { echo "/usr/bin/python3 not found (it comes with the Xcode Command Line Tools)." >&2; exit 1; }
 [ -d "$PREBUILT" ] || command -v swiftc >/dev/null || { echo "swiftc not found (Xcode or the Command Line Tools are required)." >&2; exit 1; }
 
-# 0. The project used to be called touchbar-layers (ids com.touchbarlayers.*): stop the old background
-#    processes and carry settings, layout, Fn backup and cached data over to the new name.
-OLD_SUPPORT="$HOME/Library/Application Support/touchbar-layers"
+# 0. Earlier names of the project: touchbar-layers (com.touchbarlayers.*, TouchBarLayers.app) and
+#    aiintouchbar / ailimits (com.aiintouchbar.*, com.ailimits.*). Stop their background processes and carry
+#    settings, layout, Fn backup and cached data over to the current name.
 MIGRATED=0
-OLD_CACHE="$HOME/Library/Caches/touchbar-layers"
-if [ -d "$OLD_SUPPORT" ] || ls "$AGENTS"/com.touchbarlayers.*.plist >/dev/null 2>&1; then
-  say "moving the earlier install (touchbar-layers) to aiintouchbar"
+for old in "touchbar-layers touchbarlayers TouchBarLayers tbl" "aiintouchbar aiintouchbar AIinTouchBar aitb" "ailimits ailimits AILimits ailimits"; do
+  set -- $old; ODIR=$1; OID=$2; OAPP=$3; OSW=$4
+  OLD_SUPPORT="$HOME/Library/Application Support/$ODIR"
+  OLD_CACHE="$HOME/Library/Caches/$ODIR"
+  [ -d "$OLD_SUPPORT" ] || ls "$AGENTS"/com.$OID.*.plist >/dev/null 2>&1 || continue
+  say "moving the earlier install ($ODIR) to aiusagetracker"
   for a in app quota codex-sessions claude-probe; do
-    launchctl bootout "gui/$UIDN/com.touchbarlayers.$a" 2>/dev/null || true
-    rm -f "$AGENTS/com.touchbarlayers.$a.plist"
+    launchctl bootout "gui/$UIDN/com.$OID.$a" 2>/dev/null || true
+    rm -f "$AGENTS/com.$OID.$a.plist"
   done
-  pkill -f "TouchBarLayers.app/Contents/" 2>/dev/null || true
+  pkill -f "$OAPP.app/Contents/" 2>/dev/null || true
   if [ -d "$OLD_SUPPORT" ]; then
-    rm -rf "$OLD_SUPPORT/TouchBarLayers.app" "$OLD_SUPPORT/runtime" "$OLD_SUPPORT/bin/tbl-switch.sh"
+    rm -rf "$OLD_SUPPORT/$OAPP.app" "$OLD_SUPPORT/runtime" "$OLD_SUPPORT/bin/$OSW-switch.sh"
     mkdir -p "$SUPPORT"
     for f in "$OLD_SUPPORT"/* "$OLD_SUPPORT"/.[!.]*; do
       [ -e "$f" ] || continue
@@ -55,11 +59,12 @@ if [ -d "$OLD_SUPPORT" ] || ls "$AGENTS"/com.touchbarlayers.*.plist >/dev/null 2
     done
     rm -rf "$OLD_SUPPORT"
   fi
-  if [ -d "$OLD_CACHE" ] && [ ! -d "$HOME/Library/Caches/aiintouchbar" ]; then mv "$OLD_CACHE" "$HOME/Library/Caches/aiintouchbar"; fi
+  if [ -d "$OLD_CACHE" ] && [ ! -d "$HOME/Library/Caches/aiusagetracker" ]; then mv "$OLD_CACHE" "$HOME/Library/Caches/aiusagetracker"; fi
   rm -rf "$OLD_CACHE"
-  rm -f "$HOME"/Library/Logs/touchbar-layers-*.log
+  rm -f "$HOME"/Library/Logs/$ODIR-*.log
   MIGRATED=1
-fi
+done
+set -- "${ARGS[@]+"${ARGS[@]}"}"
 
 mkdir -p "$SUPPORT/bin" "$SUPPORT/backup" "$SUPPORT/probe" "$AGENTS" "$HOME/Library/Logs"
 
@@ -77,7 +82,7 @@ if [ -d "$PREBUILT" ]; then
 else
   say "building the app"
   "$ROOT/scripts/build-app.sh" >/dev/null
-  rm -rf "$APP.new" && cp -R "$ROOT/build/AIinTouchBar.app" "$APP.new"
+  rm -rf "$APP.new" && cp -R "$ROOT/build/AIUsageTracker.app" "$APP.new"
 fi
 
 # 3. Working copy of the collector and scripts (the project folder can be moved after install).
@@ -85,7 +90,7 @@ say "copying files"
 rm -rf "$RUNTIME.new" && mkdir -p "$RUNTIME.new/scripts" "$RUNTIME.new/config"
 cp -R "$ROOT/ai-quota.mjs" "$ROOT/lib" "$RUNTIME.new/"
 cp "$ROOT/config/settings.json" "$ROOT/config/profiles.json" "$RUNTIME.new/config/"
-cp "$ROOT"/scripts/{claude-probe.py,claude-statusline.mjs,claude-cli.sh,codex-sessions.mjs,aitb-switch.sh,make-quick-actions.mjs} "$RUNTIME.new/scripts/"
+cp "$ROOT"/scripts/{claude-probe.py,claude-statusline.mjs,claude-cli.sh,codex-sessions.mjs,aiusage-switch.sh,make-quick-actions.mjs} "$RUNTIME.new/scripts/"
 cp "$ROOT/scripts/claude-statusline.mjs" "$ROOT/scripts/statusline-chain.sh" "$SUPPORT/bin/"
 [ -f "$SUPPORT/settings.json" ] || cp "$ROOT/config/settings.json" "$SUPPORT/settings.json"
 
@@ -95,27 +100,27 @@ cp "$ROOT/scripts/claude-statusline.mjs" "$ROOT/scripts/statusline-chain.sh" "$S
 AGENT_LIST="quota app codex-sessions"
 start_agents() {
   for a in $AGENT_LIST; do
-    launchctl bootstrap "gui/$UIDN" "$AGENTS/com.aiintouchbar.$a.plist" 2>/dev/null || true
+    launchctl bootstrap "gui/$UIDN" "$AGENTS/com.aiusagetracker.$a.plist" 2>/dev/null || true
   done
 }
 # Check that the agents are actually running; otherwise report an error and exit non-zero.
 verify_agents() {
   local bad=""
-  for a in $AGENT_LIST; do launchctl print "gui/$UIDN/com.aiintouchbar.$a" >/dev/null 2>&1 || bad="$bad $a"; done
+  for a in $AGENT_LIST; do launchctl print "gui/$UIDN/com.aiusagetracker.$a" >/dev/null 2>&1 || bad="$bad $a"; done
   if [ -n "$bad" ]; then
-    echo "Error: background processes failed to start:$bad. Logs: ~/Library/Logs/aiintouchbar-*.log" >&2
+    echo "Error: background processes failed to start:$bad. Logs: ~/Library/Logs/aiusagetracker-*.log" >&2
     return 1
   fi
 }
 trap 'echo "Install failed, restoring background processes" >&2; start_agents' ERR
 AGENT_LIST="quota app codex-sessions claude-probe"  # if something fails before step 6, bring back what was running
-for a in app quota codex-sessions claude-probe; do launchctl bootout "gui/$UIDN/com.aiintouchbar.$a" 2>/dev/null || true; done
+for a in app quota codex-sessions claude-probe; do launchctl bootout "gui/$UIDN/com.aiusagetracker.$a" 2>/dev/null || true; done
 rm -rf "$APP" "$RUNTIME"; mv "$APP.new" "$APP"; mv "$RUNTIME.new" "$RUNTIME"
 # A widget already on screen keeps running the old build: stop it, macOS starts the new one.
-pkill -f "AIinTouchBar.app/Contents/PlugIns/LimitsWidget.appex" 2>/dev/null || true
+pkill -f "AIUsageTracker.app/Contents/PlugIns/LimitsWidget.appex" 2>/dev/null || true
 
 render() { sed -e "s#__NODE__#$NODE#g" -e "s#__DIR__#$RUNTIME#g" -e "s#__APP__#$APP#g" -e "s#__HOME__#$HOME#g" "$1" > "$2"; }
-for a in app quota codex-sessions claude-probe; do render "$ROOT/com.aiintouchbar.$a.plist" "$AGENTS/com.aiintouchbar.$a.plist"; done
+for a in app quota codex-sessions claude-probe; do render "$ROOT/com.aiusagetracker.$a.plist" "$AGENTS/com.aiusagetracker.$a.plist"; done
 
 # 5. Fn menu buttons (identical existing ones are left alone, so their checkboxes are kept).
 say "Fn menu buttons"
@@ -125,7 +130,7 @@ say "Fn menu buttons"
 # Marker found in every version of our claude wrapper (scripts/claude-cli.sh), never in the real Claude binary.
 CL_MARKER='bin="$HOME/Library/Application Support/Claude/claude-code-fixed/'
 CL="$HOME/.local/bin/claude"
-if [ ! -e "$CL" ] || grep -qF -e "aiintouchbar" -e "touchbar-layers" -e "$CL_MARKER" "$CL" 2>/dev/null; then
+if [ ! -e "$CL" ] || grep -qF -e "aiusagetracker" -e "ailimits" -e "aiintouchbar" -e "touchbar-layers" -e "$CL_MARKER" "$CL" 2>/dev/null; then
   mkdir -p "$HOME/.local/bin"; cp "$ROOT/scripts/claude-cli.sh" "$CL"; chmod +x "$CL"
 fi
 # Optional step: if the Claude Code settings are broken or the status line belongs to something else, Claude limits
@@ -142,7 +147,7 @@ chain_cmd = f'/bin/bash "{chain_sh}" "{node}"'
 cur = (d.get('statusLine') or {}).get('command', '')
 
 def save(c):
-    if os.path.exists(p) and not os.path.exists(p + '.aitb-backup'): shutil.copy(p, p + '.aitb-backup')
+    if os.path.exists(p) and not os.path.exists(p + '.aiusage-backup'): shutil.copy(p, p + '.aiusage-backup')
     os.makedirs(os.path.dirname(p), exist_ok=True)
     d['statusLine'] = {'type': 'command', 'command': c}
     json.dump(d, open(p, 'w'), indent=2)
@@ -151,31 +156,33 @@ if not cur:
     save(cmd); print('• Claude Code status line connected')
 elif cur in (cmd, chain_cmd):
     pass
-elif 'aiintouchbar' in cur or 'touchbar-layers' in cur:   # ours, possibly with paths from the old name
+elif any(n in cur for n in ('aiusagetracker', 'ailimits', 'aiintouchbar', 'touchbar-layers')):   # ours, maybe with paths from an old name
     if os.path.exists(orig_file):
         save(chain_cmd)  # our wrapper with updated paths
     elif cur.startswith('"') and cur.endswith('claude-statusline.mjs"'):
         save(cmd)        # our plain command with old paths
-    elif '/touchbar-layers/' in cur:
-        save(cur.replace('/touchbar-layers/', '/aiintouchbar/'))   # custom setup: only point it at the renamed folder
-        print('• Claude Code status line (custom setup): updated the path to the renamed aiintouchbar folder')
+    elif any(f'/{n}/' in cur for n in ('touchbar-layers', 'aiintouchbar', 'ailimits')):
+        new = cur
+        for n in ('touchbar-layers', 'aiintouchbar', 'ailimits'): new = new.replace(f'/{n}/', '/aiusagetracker/')
+        save(new)   # custom setup: only re-point the folder
+        print('• Claude Code status line (custom setup): updated the path to the renamed aiusagetracker folder')
     else:
-        print('• Claude Code status line already feeds aiintouchbar (custom setup): left as is')
-elif os.environ.get('AITB_CHAIN_STATUSLINE') == '1':
+        print('• Claude Code status line already feeds aiusagetracker (custom setup): left as is')
+elif os.environ.get('AIUSAGE_CHAIN_STATUSLINE') == '1':
     open(orig_file, 'w').write(cur)
     save(chain_cmd)
     print('• Claude Code status line: your command keeps working and now also feeds the Touch Bar')
 else:
     print('• Claude Code status line is already used by another command: leaving it alone, the Claude tile will be empty')
-    print('  (to keep it and still show Claude limits, rerun with AITB_CHAIN_STATUSLINE=1)')
+    print('  (to keep it and still show Claude limits, rerun with AIUSAGE_CHAIN_STATUSLINE=1)')
     sys.exit(3)
 PY
 CLAUDE_RC=$?
 set -e
 case $CLAUDE_RC in
   0) AGENT_LIST="quota app codex-sessions claude-probe" ;;
-  3) rm -f "$AGENTS/com.aiintouchbar.claude-probe.plist" ;;
-  *) rm -f "$AGENTS/com.aiintouchbar.claude-probe.plist"
+  3) rm -f "$AGENTS/com.aiusagetracker.claude-probe.plist" ;;
+  *) rm -f "$AGENTS/com.aiusagetracker.claude-probe.plist"
      say "could not connect the Claude Code status line (check ~/.claude/settings.json); Claude check disabled, everything else installed" ;;
 esac
 
@@ -185,7 +192,7 @@ start_agents
 verify_agents || exit 1
 say "done. If new Fn buttons appeared, turn them on: System Settings → General → Login Items & Extensions → Extensions → Quick Actions → Touch Bar."
 if [ "$MIGRATED" = 1 ]; then
-  say "renamed from touchbar-layers. Claude Code trusts folders by path, so trust the moved Claude check folder once:"
-  echo "    cd ~/Library/Application\\ Support/aiintouchbar/probe && claude    (answer Yes to trust, then /exit)"
+  say "renamed to aiusagetracker. Claude Code trusts folders by path, so trust the moved Claude check folder once:"
+  echo "    cd ~/Library/Application\\ Support/aiusagetracker/probe && claude    (answer Yes to trust, then /exit)"
   say "a widget you had placed belongs to the old name: add it again from Edit Widgets."
 fi

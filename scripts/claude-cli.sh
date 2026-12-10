@@ -1,5 +1,5 @@
 #!/bin/bash
-# aiintouchbar: runs the Claude Code that already ships inside the Claude app (nothing is installed separately).
+# aiusagetracker: runs the Claude Code that already ships inside the Claude app (nothing is installed separately).
 # Uses the newest version found in the app folder.
 base="$HOME/Library/Application Support/Claude/claude-code"
 bin=$(ls -d "$base"/*/*/claude.app/Contents/MacOS/claude 2>/dev/null | sort -V | tail -1)

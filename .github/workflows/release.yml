@@ -23,14 +23,14 @@ jobs:
         run: |
           OUT="$RUNNER_TEMP/pkg"
           mkdir -p "$OUT"
-          git archive --format=tar --prefix=aiintouchbar/ HEAD | tar -x -C "$OUT"
-          mkdir -p "$OUT/aiintouchbar/prebuilt"
-          ditto build/AIinTouchBar.app "$OUT/aiintouchbar/prebuilt/AIinTouchBar.app"
-          ditto -c -k --keepParent "$OUT/aiintouchbar" aiintouchbar.zip
-          shasum -a 256 aiintouchbar.zip | tee aiintouchbar.zip.sha256
+          git archive --format=tar --prefix=aiusagetracker/ HEAD | tar -x -C "$OUT"
+          mkdir -p "$OUT/aiusagetracker/prebuilt"
+          ditto build/AIUsageTracker.app "$OUT/aiusagetracker/prebuilt/AIUsageTracker.app"
+          ditto -c -k --keepParent "$OUT/aiusagetracker" aiusagetracker.zip
+          shasum -a 256 aiusagetracker.zip | tee aiusagetracker.zip.sha256
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" aiintouchbar.zip aiintouchbar.zip.sha256 \
-            --title "aiintouchbar $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md
+          gh release create "$GITHUB_REF_NAME" aiusagetracker.zip aiusagetracker.zip.sha256 \
+            --title "aiusagetracker $GITHUB_REF_NAME" --notes-file docs/RELEASE_NOTES.md

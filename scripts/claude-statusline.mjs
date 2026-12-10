@@ -6,7 +6,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const DIR = path.join(os.homedir(), 'Library/Caches/aiintouchbar');
+const DIR = path.join(os.homedir(), 'Library/Caches/aiusagetracker');
 const FILE = path.join(DIR, 'claude-statusline.json');
 
 let raw = '';

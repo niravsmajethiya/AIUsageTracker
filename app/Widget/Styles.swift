@@ -1,6 +1,6 @@
 // Extra widget styles, each its own entry in the widget gallery so the user picks one:
-//   "AI Limits · Speedometer"  one gauge per limit window, needle at the share left
-//   "AI Limits · Rings"        concentric rings, one per window, with a legend
+//   "AI Usage · Speedometer"  one gauge per limit window, needle at the share left
+//   "AI Usage · Rings"        concentric rings, one per window, with a legend
 // They share the data and timeline of LimitsWidget.swift.
 
 import SwiftUI
@@ -291,8 +291,8 @@ func widgetBackground<V: View>(_ v: V) -> some View {
 
 struct SpeedometerWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "AILimitsSpeedometer", provider: Provider()) { widgetBackground(SpeedometerView(entry: $0)) }
-            .configurationDisplayName("AI Limits · Speedometer")
+        StaticConfiguration(kind: "AIUsageTrackerSpeedometer", provider: Provider()) { widgetBackground(SpeedometerView(entry: $0)) }
+            .configurationDisplayName("AI Usage · Speedometer")
             .description("A gauge per limit window: how much is left and when it resets.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
@@ -300,8 +300,8 @@ struct SpeedometerWidget: Widget {
 
 struct RingsWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "AILimitsRings", provider: Provider()) { widgetBackground(RingsView(entry: $0)) }
-            .configurationDisplayName("AI Limits · Rings")
+        StaticConfiguration(kind: "AIUsageTrackerRings", provider: Provider()) { widgetBackground(RingsView(entry: $0)) }
+            .configurationDisplayName("AI Usage · Rings")
             .description("Concentric rings, one per limit window, with reset countdowns.")
             .supportedFamilies([.systemSmall, .systemMedium])
     }

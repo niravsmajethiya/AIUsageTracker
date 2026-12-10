@@ -23,7 +23,7 @@ import {
 import { normalizeAgyUsage } from './lib/gemini-core.mjs';
 import { SOURCES, parseSource, marketNeeds, parseSpot, parseFxRate, parseWeather, mergeField } from './lib/monitor-core.mjs';
 
-const CACHE_DIR = path.join(os.homedir(), 'Library/Caches/aiintouchbar');
+const CACHE_DIR = path.join(os.homedir(), 'Library/Caches/aiusagetracker');
 const CACHE_FILE = path.join(CACHE_DIR, 'quota.json');
 const MONITOR_FILE = path.join(CACHE_DIR, 'monitor.json');
 const CLAUDE_STATUSLINE_FILE = path.join(CACHE_DIR, 'claude-statusline.json');
@@ -53,7 +53,7 @@ function parseArgs(argv) {
     else if (k === '--only') a.only = next();
     else if (k === '--help' || k === '-h') a.help = true;
   }
-  a.codexBin ??= process.env.AITB_CODEX_BIN;
+  a.codexBin ??= process.env.AIUSAGE_CODEX_BIN;
   return a;
 }
 
@@ -143,7 +143,7 @@ async function fetchCodexAppServer(args) {
         }
       }
     });
-    send({ method: 'initialize', id: 1, params: { clientInfo: { name: 'aiintouchbar', title: 'AIinTouchBar', version: '0.1.0' } } });
+    send({ method: 'initialize', id: 1, params: { clientInfo: { name: 'aiusagetracker', title: 'AIUsageTracker', version: '0.1.0' } } });
   });
 }
 
@@ -163,7 +163,7 @@ async function fetchCodexBar(provider) {
 // ---------- Monitor: exchange rates and weather ----------
 async function getJson(url) {
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'aiintouchbar/0.1' }, signal: AbortSignal.timeout(15000) });
+    const r = await fetch(url, { headers: { 'User-Agent': 'aiusagetracker/0.1' }, signal: AbortSignal.timeout(15000) });
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }
@@ -174,14 +174,14 @@ async function collectMonitor() {
   try { prev = JSON.parse(await fs.readFile(MONITOR_FILE, 'utf8')); } catch {}
   let settings = {};
   // The working copy of settings lives in Application Support (the app reads it too); otherwise use the repo.
-  for (const f of [path.join(os.homedir(), 'Library/Application Support/aiintouchbar/settings.json'), SETTINGS_FILE]) {
+  for (const f of [path.join(os.homedir(), 'Library/Application Support/aiusagetracker/settings.json'), SETTINGS_FILE]) {
     try { settings = JSON.parse(await fs.readFile(f, 'utf8')); break; } catch {}
   }
   // Weather location: auto-detected (location.json from the app, if enabled and fresh) or the city from settings.
   let w = settings.weather ?? {};
   if (settings.location?.auto) {
     try {
-      const loc = JSON.parse(await fs.readFile(path.join(os.homedir(), 'Library/Application Support/aiintouchbar/location.json'), 'utf8'));
+      const loc = JSON.parse(await fs.readFile(path.join(os.homedir(), 'Library/Application Support/aiusagetracker/location.json'), 'utf8'));
       if (Number.isFinite(loc.lat) && Number.isFinite(loc.lon) && Date.now() - Date.parse(loc.at) < 7 * 86400_000) {
         w = { name: null, lat: Math.round(loc.lat * 10) / 10, lon: Math.round(loc.lon * 10) / 10 };
       }
@@ -189,7 +189,7 @@ async function collectMonitor() {
   }
   // Rates: only those that have tiles in the user's layout (profiles.json).
   let profiles = [];
-  for (const f of [path.join(os.homedir(), 'Library/Application Support/aiintouchbar/profiles.json'), PROFILES_FILE]) {
+  for (const f of [path.join(os.homedir(), 'Library/Application Support/aiusagetracker/profiles.json'), PROFILES_FILE]) {
     try { profiles = JSON.parse(await fs.readFile(f, 'utf8')).profiles ?? []; break; } catch {}
   }
   const need = marketNeeds(profiles);
@@ -223,7 +223,7 @@ async function collectMonitor() {
 
 // ---------- Gemini: Antigravity CLI ----------
 async function fetchGeminiAgy() {
-  const bin = process.env.AITB_AGY_BIN ?? (await which('agy')) ?? AGY_FALLBACKS.find((p) => existsSync(p));
+  const bin = process.env.AIUSAGE_AGY_BIN ?? (await which('agy')) ?? AGY_FALLBACKS.find((p) => existsSync(p));
   if (!bin) return { ok: false, error: 'agy_not_found', source: 'agy' };
   const r = await run(bin, ['-p', '/usage', '--output-format', 'json'], { timeout: 30000, cwd: os.tmpdir() });
   let j; try { j = JSON.parse(r.stdout); } catch { return { ok: false, error: r.killed ? 'timeout' : `exit_${r.code}`, source: 'agy' }; }

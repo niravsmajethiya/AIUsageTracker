@@ -1,6 +1,6 @@
 #!/bin/bash
-# Claude Code status line wrapper, installed only with AITB_CHAIN_STATUSLINE=1.
-# Sends the status line input to aiintouchbar (limits for the Touch Bar) and to the
+# Claude Code status line wrapper, installed only with AIUSAGE_CHAIN_STATUSLINE=1.
+# Sends the status line input to aiusagetracker (limits for the Touch Bar) and to the
 # status line command you had before, whose output Claude Code keeps showing.
 #   statusline-chain.sh <node>
 input=$(cat)

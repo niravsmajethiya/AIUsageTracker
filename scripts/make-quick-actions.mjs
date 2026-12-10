@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Generates Quick Actions (Automator .workflow) for the Fn menu: one per profile.
-// Each runs aitb-switch.sh <id>. Takes no input and is available in any app.
+// Each runs aiusage-switch.sh <id>. Takes no input and is available in any app.
 //
 //   node scripts/make-quick-actions.mjs            create/update
 //   node scripts/make-quick-actions.mjs --remove   remove
 //   --reset-profiles   replace the user's own layout (profiles.json) with the default from config/
 //
-// Writes only to ~/Library/Services and ~/Library/Application Support/aiintouchbar.
+// Writes only to ~/Library/Services and ~/Library/Application Support/aiusagetracker.
 
 import { promises as fs } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -24,8 +24,8 @@ const uuid = (seed) => {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOME = os.homedir();
 const SERVICES = path.join(HOME, 'Library/Services');
-const SUPPORT = path.join(HOME, 'Library/Application Support/aiintouchbar');
-const SWITCH = path.join(SUPPORT, 'bin/aitb-switch.sh');
+const SUPPORT = path.join(HOME, 'Library/Application Support/aiusagetracker');
+const SWITCH = path.join(SUPPORT, 'bin/aiusage-switch.sh');
 const USER_PROFILES = path.join(SUPPORT, 'profiles.json');
 // Every button title we have ever registered: uninstall uses it to remove only our own entries.
 const MANIFEST = path.join(SUPPORT, 'quick-actions.json');
@@ -140,15 +140,15 @@ async function main() {
   const wanted = new Set(remove ? [] : cfg.profiles.map((p) => `${titleOf(p)}.workflow`));
   for (const f of await fs.readdir(SERVICES).catch(() => [])) {
     if (!f.endsWith('.workflow') || wanted.has(f)) continue;
-    // Our Quick Actions are recognized by their contents: they call aitb-switch.sh.
+    // Our Quick Actions are recognized by their contents: they call aiusage-switch.sh.
     const wf = await fs.readFile(path.join(SERVICES, f, 'Contents/document.wflow'), 'utf8').catch(() => '');
-    // Also those from the project's earlier name (touchbar-layers/bin/tbl-switch.sh).
-    if (/(aiintouchbar\/bin\/aitb|touchbar-layers\/bin\/tbl)-switch\.sh/.test(wf)) await fs.rm(path.join(SERVICES, f), { recursive: true, force: true });
+    // Also those from the project's earlier names (touchbar-layers, aiintouchbar, ailimits).
+    if (/(aiusagetracker\/bin\/aiusage|ailimits\/bin\/ailimits|aiintouchbar\/bin\/aitb|touchbar-layers\/bin\/tbl)-switch\.sh/.test(wf)) await fs.rm(path.join(SERVICES, f), { recursive: true, force: true });
   }
   if (remove) { flush(); console.log('removed'); return; }
 
   await fs.mkdir(path.dirname(SWITCH), { recursive: true });
-  await fs.copyFile(path.join(ROOT, 'scripts/aitb-switch.sh'), SWITCH);
+  await fs.copyFile(path.join(ROOT, 'scripts/aiusage-switch.sh'), SWITCH);
   await fs.chmod(SWITCH, 0o755);
 
   await fs.mkdir(SERVICES, { recursive: true });
