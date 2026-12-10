@@ -48,6 +48,7 @@ struct ResetText: View {
 // MARK: speedometer
 
 // 240° dial: red (empty) to green (full) scale, needle at the share left, value in the gap at the bottom.
+// Split into small pieces: one big body is too slow for some Swift compilers to type-check.
 struct Speedometer: View {
     let dial: Dial
     var lineWidth: CGFloat = 7
@@ -59,53 +60,91 @@ struct Speedometer: View {
 
     var body: some View {
         GeometryReader { g in
-            let side = min(g.size.width, g.size.height)
-            let r = side / 2 - lineWidth / 2
-            let c = CGPoint(x: g.size.width / 2, y: g.size.height / 2)
-            let needleAngle = Angle.degrees(Self.start + Self.sweep * dial.fraction)
-            ZStack {
-                // Faint full scale, then the filled part up to the needle.
-                Circle().trim(from: 0, to: Self.sweep / 360)
-                    .stroke(dial.dim ? AnyShapeStyle(Color.secondary.opacity(0.25)) : AnyShapeStyle(Self.scale.opacity(0.25)),
-                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                    .rotationEffect(.degrees(Self.start))
-                    .frame(width: r * 2, height: r * 2)
-                Circle().trim(from: 0, to: Self.sweep / 360 * dial.fraction)
-                    .stroke(dial.dim ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Self.scale),
-                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                    .rotationEffect(.degrees(Self.start))
-                    .frame(width: r * 2, height: r * 2)
-                // Ticks at 0, 25, 50, 75, 100 %.
-                ForEach(0..<5) { i in
-                    let a = Angle.degrees(Self.start + Self.sweep * Double(i) / 4).radians
-                    Path { p in
-                        p.move(to: CGPoint(x: c.x + cos(a) * (r - lineWidth), y: c.y + sin(a) * (r - lineWidth)))
-                        p.addLine(to: CGPoint(x: c.x + cos(a) * (r - lineWidth - 3), y: c.y + sin(a) * (r - lineWidth - 3)))
-                    }
-                    .stroke(Color.secondary.opacity(0.6), lineWidth: 1)
-                }
-                // Needle and hub.
-                Path { p in
-                    let a = needleAngle.radians
-                    p.move(to: c)
-                    p.addLine(to: CGPoint(x: c.x + cos(a) * (r - lineWidth - 4), y: c.y + sin(a) * (r - lineWidth - 4)))
-                }
-                .stroke(Color.primary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                Circle().fill(Color.primary).frame(width: 6, height: 6).position(c)
-                // Value in the open bottom of the dial.
-                VStack(spacing: 0) {
-                    Text(dial.percentText)
-                        .font(.system(size: max(10, side * 0.2), weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(dial.color)
-                        .minimumScaleFactor(0.6)
-                    Text(dial.window.label)
-                        .font(.system(size: max(8, side * 0.11), weight: .medium))
-                        .foregroundStyle(.secondary)
-                }
-                .position(x: c.x, y: c.y + r * 0.62)
-            }
+            DialFace(dial: dial, lineWidth: lineWidth, size: g.size)
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+struct DialFace: View {
+    let dial: Dial
+    let lineWidth: CGFloat
+    let size: CGSize
+
+    var side: CGFloat { min(size.width, size.height) }
+    var r: CGFloat { side / 2 - lineWidth / 2 }
+    var c: CGPoint { CGPoint(x: size.width / 2, y: size.height / 2) }
+
+    func point(_ degrees: Double, _ radius: CGFloat) -> CGPoint {
+        let a = degrees * .pi / 180
+        return CGPoint(x: c.x + CGFloat(cos(a)) * radius, y: c.y + CGFloat(sin(a)) * radius)
+    }
+
+    func arc(to fraction: Double, style: AnyShapeStyle) -> some View {
+        let shape: some Shape = Circle().trim(from: 0, to: Speedometer.sweep / 360 * fraction)
+        return shape
+            .stroke(style, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            .rotationEffect(.degrees(Speedometer.start))
+            .frame(width: r * 2, height: r * 2)
+            .position(c)
+    }
+
+    var track: some View {
+        let style: AnyShapeStyle = dial.dim ? AnyShapeStyle(Color.secondary.opacity(0.25)) : AnyShapeStyle(Speedometer.scale.opacity(0.25))
+        return arc(to: 1, style: style)
+    }
+
+    var fill: some View {
+        let style: AnyShapeStyle = dial.dim ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Speedometer.scale)
+        return arc(to: dial.fraction, style: style)
+    }
+
+    var ticks: some View {
+        Path { p in
+            for i in 0..<5 {
+                let deg = Speedometer.start + Speedometer.sweep * Double(i) / 4
+                p.move(to: point(deg, r - lineWidth))
+                p.addLine(to: point(deg, r - lineWidth - 3))
+            }
+        }
+        .stroke(Color.secondary.opacity(0.6), lineWidth: 1)
+    }
+
+    var needle: some View {
+        let deg = Speedometer.start + Speedometer.sweep * dial.fraction
+        let tip = point(deg, r - lineWidth - 4)
+        let center = c
+        return Path { p in
+            p.move(to: center)
+            p.addLine(to: tip)
+        }
+        .stroke(Color.primary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+    }
+
+    var value: some View {
+        let big: CGFloat = max(10, side * 0.2)
+        let small: CGFloat = max(8, side * 0.11)
+        return VStack(spacing: 0) {
+            Text(dial.percentText)
+                .font(.system(size: big, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(dial.color)
+                .minimumScaleFactor(0.6)
+            Text(dial.window.label)
+                .font(.system(size: small, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
+        .position(x: c.x, y: c.y + r * 0.62)
+    }
+
+    var body: some View {
+        ZStack {
+            track
+            fill
+            ticks
+            needle
+            Circle().fill(Color.primary).frame(width: 6, height: 6).position(c)
+            value
+        }
     }
 }
 
