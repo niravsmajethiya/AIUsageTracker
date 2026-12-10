@@ -1,8 +1,12 @@
 #!/usr/bin/env node
-// Codex session counter (LaunchAgent com.touchbarlayers.codex-sessions).
-// Every 2 s: find running Codex sessions; if there are any, ask the local Codex app-server daemon
-// (WebSocket on its Unix socket) for loaded threads and their status, and write
-// ~/Library/Caches/touchbar-layers/codex-sessions.json = { active, waiting, updatedAt, error? }.
+// Codex + Gemini session counter (LaunchAgent com.touchbarlayers.codex-sessions).
+// Every 2 s:
+//  - Codex: find running Codex sessions; if there are any, ask the local Codex app-server daemon
+//    (WebSocket on its Unix socket) for loaded threads and their status.
+//  - Gemini (Antigravity CLI): find running `agy` sessions, the conversation database each one holds
+//    open, and the status of its newest step (generating or running a tool = active).
+// Writes ~/Library/Caches/touchbar-layers/codex-sessions.json = { active, waiting, codex, gemini, updatedAt, error? }
+// where active/waiting are the Codex + Gemini totals.
 // Read-only: it never starts the daemon, sends prompts, or reads conversation content.
 //   node codex-sessions.mjs          run forever
 //   node codex-sessions.mjs --once   one pass, print the result
@@ -14,6 +18,7 @@ import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { isCodexSession, parseEtime, countCodexSessions } from '../lib/codex-sessions-core.mjs';
+import { isAntigravitySession, conversationIds, countGeminiActive } from '../lib/gemini-core.mjs';
 
 const run = promisify(execFile);
 const HOME = os.homedir();
@@ -24,13 +29,16 @@ const INTERVAL_MS = 2000;
 
 const real = (p) => { try { return realpathSync(p); } catch { return p; } };
 
-async function codexProcesses() {
+async function processList() {
   const { stdout } = await run('/bin/ps', ['-axo', 'pid=,etime=,command='], { maxBuffer: 8 << 20 });
+  return stdout.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/)).filter(Boolean);
+}
+
+async function codexProcesses(list) {
   const now = Date.now() / 1000;
   const procs = [];
-  for (const line of stdout.split('\n')) {
-    const m = line.trim().match(/^(\d+)\s+(\S+)\s+(.*)$/);
-    if (!m || !isCodexSession(m[3])) continue;
+  for (const m of list) {
+    if (!isCodexSession(m[3])) continue;
     const el = parseEtime(m[2]);
     procs.push({ pid: +m[1], startedAt: el == null ? 0 : now - el });
   }
@@ -112,14 +120,43 @@ async function loadedThreads() {
   } finally { ws.close(); }
 }
 
-async function pass() {
-  const procs = await codexProcesses();
-  let result = { active: 0, waiting: 0 };
-  if (procs.length) {
-    try { result = countCodexSessions(await loadedThreads(), procs); }
-    catch (e) { result = { active: 0, waiting: 0, error: String(e.message ?? e) }; }
+// Working Antigravity (Gemini) sessions: newest step status of each conversation a live `agy` holds open.
+async function geminiActive(list) {
+  const pids = list.filter((m) => isAntigravitySession(m[3])).map((m) => m[1]);
+  if (!pids.length) return { active: 0, sessions: 0 };
+  let paths = [];
+  try {
+    const { stdout } = await run('/usr/sbin/lsof', ['-a', '-p', pids.join(','), '-Fn'], { maxBuffer: 8 << 20 });
+    paths = stdout.split('\n').filter((l) => l[0] === 'n').map((l) => l.slice(1));
+  } catch (e) { paths = String(e.stdout ?? '').split('\n').filter((l) => l[0] === 'n').map((l) => l.slice(1)); }
+  const statuses = [];
+  for (const id of conversationIds(paths)) {
+    const db = path.join(HOME, '.gemini/antigravity-cli/conversations', `${id}.db`);
+    try {
+      const { stdout } = await run('/usr/bin/sqlite3', ['-readonly', db, 'select status from steps order by idx desc limit 1;'], { timeout: 3000 });
+      statuses.push(Number(stdout.trim()));
+    } catch {}
   }
-  return { ...result, sessions: procs.length, updatedAt: new Date().toISOString() };
+  return { active: countGeminiActive(statuses), sessions: pids.length };
+}
+
+async function pass() {
+  const list = await processList();
+  const procs = await codexProcesses(list);
+  let codex = { active: 0, waiting: 0 };
+  if (procs.length) {
+    try { codex = countCodexSessions(await loadedThreads(), procs); }
+    catch (e) { codex = { active: 0, waiting: 0, error: String(e.message ?? e) }; }
+  }
+  let gemini = { active: 0, sessions: 0 };
+  try { gemini = await geminiActive(list); } catch (e) { gemini = { active: 0, sessions: 0, error: String(e.message ?? e) }; }
+  const error = [codex.error, gemini.error].filter(Boolean).join('; ') || undefined;
+  return {
+    active: codex.active + gemini.active, waiting: codex.waiting,
+    codex: { active: codex.active, waiting: codex.waiting, sessions: procs.length },
+    gemini: { active: gemini.active, sessions: gemini.sessions },
+    ...(error ? { error } : {}), updatedAt: new Date().toISOString(),
+  };
 }
 
 let last = '';

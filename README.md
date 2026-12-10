@@ -1,13 +1,14 @@
 # touchbar-ai-monitor
 
-### Claude and Codex limits, plus your active and waiting AI sessions, live on your MacBook Pro's Touch Bar.
+### Claude, Codex and Gemini limits, plus your active and waiting AI sessions, live on your MacBook Pro's Touch Bar.
 
-See how much of your Claude and Codex plans is left and when each window resets. Also see how many Claude Code
-and Codex sessions are working right now and how many are **waiting for your approval**, without switching windows.
-The AI layer appears automatically while the Claude or ChatGPT (Codex) app is in front. Every other app keeps its own
-Touch Bar (Chrome's address bar, Slack's suggestions, and so on).
+See how much of your Claude, Codex and Gemini plans is left and when each window resets. Also see how many AI
+sessions are working right now and how many are **waiting for your approval**, without switching windows.
+The AI layer appears automatically while the Claude or ChatGPT (Codex) app is in front, **and in every app while
+a session is waiting for you**, so you know to go back and answer. Otherwise each app keeps its own Touch Bar
+(Chrome's address bar, Slack's suggestions, and so on).
 
-![The AI layer: Claude limits | Codex limits, then active and waiting sessions](docs/screens/ai-layer.png)
+![The AI layer: Claude limits | Codex limits | Gemini limits, then active and waiting sessions](docs/screens/ai-layer.png)
 
 Works on **Apple Silicon (M1–M4…) and Intel** MacBook Pros with a Touch Bar, macOS 12 or newer.
 Free and open source. No Keychain access, no tokens read or stored.
@@ -68,16 +69,21 @@ Running `install.sh` again updates everything in place and keeps your own layout
 - **Codex** (optional): the `codex` CLI (`brew install --cask codex`), signed in with `codex login`. Without
   it the Codex tile shows `N/A`. Install the ChatGPT desktop app too (`brew install --cask chatgpt`) to get
   its logo on the Touch Bar; otherwise the tile is labelled "Codex".
+- **Gemini** (optional): the Antigravity CLI (`brew install --cask antigravity-cli`, command `agy`), signed in
+  once by running `agy`. Without it the Gemini tile shows `N/A`.
 
 ## The AI layer
 
 ```
- [Claude] 5h 98% ━━━━░ 4h 13m   7d 65% ━━━░ 4d 3h  |  [Codex] 5h 80% ━━━░ 2h   7d 91% ━━━━░ 5d     active 2  waiting 1
-           │   │    │     └ time until this window resets                                          │         └ sessions waiting for you
-           │   │    └ remaining share of the window                                                └ sessions working right now
-           │   └ percent left (never "used")
+ [Claude] 5h 89% 2h 44m  7d 63% 4d 1h  |  [Codex] 30d 99% 29d 23h  |  [Gemini] 7d 93% 6d 23h     active 1  waiting 1
+           │   │   └ time until this window resets                                                 │         └ sessions waiting for you
+           │   └ percent left (never "used"), coloured by how much is left                         └ sessions working right now
            └ window length, as reported by the provider
 ```
+
+Windows differ by plan: Codex may show 5h and 7d or a single 30d window, Gemini 5h and/or 7d. The default
+layout uses compact tiles (no bars) so all three fit; set `"compact": false` on a `quota` tile to get the
+remaining-share bar back.
 
 | Colour | Remaining |
 |---|---|
@@ -89,14 +95,17 @@ Running `install.sh` again updates everything in place and keeps your own layout
 
 `N/A` means there has never been any data. It never pretends you have 100 %.
 
-**Sessions.** `active` counts Claude Code and Codex sessions that are working on a turn, and turns green above zero.
-`waiting` counts sessions stopped until you respond: approval prompts and questions. It turns orange as
-soon as one is waiting. Both include Claude Code in Terminal and the Claude desktop app, plus Codex
-sessions in Terminal, and refresh every second (Codex every 2 seconds).
+**Sessions.** `active` counts Claude Code, Codex and Gemini (Antigravity CLI) sessions that are working on a
+turn, and turns green above zero. `waiting` counts Claude Code and Codex sessions stopped until you respond:
+approval prompts and questions. It turns orange as soon as one is waiting. Antigravity doesn't expose a
+waiting state yet, so Gemini sessions only count towards `active`. Both include Claude Code in Terminal and
+the Claude desktop app, plus Codex and Antigravity sessions in Terminal, and refresh every second (Codex and
+Gemini every 2 seconds).
 
 **When it shows.** `appProfiles` in your `profiles.json` maps app bundle ids to layers. By default
 `com.anthropic.claudefordesktop` (Claude) and `com.openai.codex` (the ChatGPT app, home of Codex) show the AI layer; every other app gets its own
-Touch Bar, or the layer you last picked with <kbd>Fn</kbd>.
+Touch Bar, or the layer you last picked with <kbd>Fn</kbd>. While `waiting` is above zero the AI layer is shown in
+every app; when nothing is waiting any more, the app's own Touch Bar comes back.
 
 Tap a logo or limit to open that app; long-press a limit to refresh it now.
 
@@ -104,7 +113,7 @@ Tap a logo or limit to open that app; long-press a limit to refresh it now.
 
 | Fn button | What the Touch Bar shows |
 |---|---|
-| 🤖 **AI** | Claude and Codex limits, active and waiting sessions |
+| 🤖 **AI** | Claude, Codex and Gemini limits, active and waiting sessions |
 | 📊 **Status** | Crypto and currency rates (BTC and EUR/USD by default) · VPN, free disk space, battery (only when unplugged) · outside temperature, weather icon, clock |
 | ⚙️ **System Controls** | The stock macOS Control Strip (brightness, volume, media) |
 | 📱 **Native** | The stock buttons of the frontmost app |
@@ -115,11 +124,12 @@ Tap a logo or limit to open that app; long-press a limit to refresh it now.
 ```
    ai-quota.mjs (Node, every 5 min) ──► ~/Library/Caches/touchbar-layers/*.json ──┐
      • Codex: codex app-server (JSON-RPC)            ▲                             │
+     • Gemini: agy -p /usage                         │                             │
      • BTC / FX / weather                            │                             ▼
    claude-probe.py (every 10 min) ──► Claude Code status line → rate_limits    TouchBarLayers.app (Swift,
                                                                                universal) draws the layer
    ~/.claude/sessions/<pid>.json (written by Claude Code itself) ────────────► with the private Touch Bar API
-   codex-sessions.mjs (every 2 s) ──► Codex app-server daemon ──► codex-sessions.json ──┘
+   codex-sessions.mjs (every 2 s) ──► Codex daemon + agy sessions ──► codex-sessions.json ──┘
 ```
 
 - **Claude limits.** Claude Code passes `rate_limits` (5-hour and 7-day) to its status line command. Every
@@ -127,6 +137,8 @@ Tap a logo or limit to open that app; long-press a limit to refresh it now.
   one-letter reply, and the status line script saves **only** those numbers.
 - **Codex limits.** `ai-quota.mjs` asks the local `codex app-server` for `account/rateLimits/read`. The
   account id in the response is discarded.
+- **Gemini limits.** `ai-quota.mjs` runs `agy -p /usage --output-format json`, which reads the Antigravity
+  quota without starting a conversation or spending tokens, and keeps the "Gemini Models" group.
 - **Sessions.** Each running Claude Code process keeps `~/.claude/sessions/<pid>.json` with a `status` of
   `busy`, `waiting` or `idle`. The app reads these every second and skips processes that have exited. This
   is an internal Claude Code file, not a documented interface: if a future version changes it, the tile
@@ -136,7 +148,12 @@ Tap a logo or limit to open that app; long-press a limit to refresh it now.
   over its Unix socket every 2 seconds, but only while a `codex` process is running, and counts a session only
   if its process is still open in the same folder. The daemon keeps closed sessions listed as waiting, so this
   check stops them from being counted. This uses Codex's experimental app-server protocol.
-- **Layer switching.** The app watches which app is in front and applies `appProfiles`. The Fn buttons are
+- **Gemini sessions.** A working Antigravity CLI session keeps its conversation database open.
+  `codex-sessions.mjs` finds it with `lsof` and reads (read-only) the status of the newest step: generating or
+  running a tool counts as active. Only the status number is read, never the conversation. This is internal
+  Antigravity storage, so a future version may need an update.
+- **Layer switching.** The app watches which app is in front and applies `appProfiles`; a waiting session
+  overrides that with the layer that has the `sessions` tile. The Fn buttons are
   Automator Quick Actions that write `state.json` and post a Darwin notification.
 
 ### Customize
@@ -147,7 +164,8 @@ editing, pick any layer with <kbd>Fn</kbd> to reload.
 - **`profiles.json`**: layers, tiles and `appProfiles`. Tile types: `quota`, `sessions`, `appIcon`,
   `value`, `clock`, `vpn`, `disk`, `battery`, `weatherIcon`, `flexibleSpace`, `text`. Every tile can have
   `onTap` and `onLongPress` actions (`launchApp`, `openURL`, `refreshQuota`, `switchProfile`). An `appIcon`
-  with a `label` shows that text while the app is not installed.
+  with a `label` shows that text while the app is not installed, or an SF Symbol (`symbol`, tinted with
+  `color`) if one is set. A `quota` tile takes `provider` (`claude`, `codex`, `gemini`) and `compact`.
 - **Market tiles**: `{ "type": "value", "label": "ETH", "source": "crypto:ETH", "format": "usd" }`, or
   `fx:EUR/USD` with `"format": "rate"`.
 - **`settings.json`**: weather location. `"location": {"auto": true}` follows your Mac, or set `"auto":
@@ -198,8 +216,8 @@ node ai-quota.mjs --once                         # one collection pass, prints a
 ```
 .claude/skills/     Claude Code install skill
 app/Sources/        Swift app: private Touch Bar wrapper, layers, tiles (Sessions.swift = sessions tile)
-ai-quota.mjs        collector daemon (Codex, Claude status line file, market data, weather)
-scripts/codex-sessions.mjs   Codex active / waiting session counter
+ai-quota.mjs        collector daemon (Claude status line file, Codex, Gemini, market data, weather)
+scripts/codex-sessions.mjs   Codex + Gemini active / waiting session counter
 lib/                pure functions, covered by tests
 scripts/            install, uninstall, Quick Action generator, Claude probe and status line
 config/             default profiles and settings
@@ -209,4 +227,4 @@ config/             default profiles and settings
 
 [MIT](LICENSE).
 
-*Not affiliated with Apple, OpenAI or Anthropic. ChatGPT, Codex, Claude and Touch Bar are trademarks of their respective owners.*
+*Not affiliated with Apple, OpenAI, Google or Anthropic. ChatGPT, Codex, Gemini, Antigravity, Claude and Touch Bar are trademarks of their respective owners.*

@@ -4,6 +4,7 @@
 <dict>
   <key>CFBundleIdentifier</key><string>com.touchbarlayers.app</string>
   <key>CFBundleName</key><string>TouchBar AI Monitor</string>
+  <key>CFBundleDisplayName</key><string>TouchBar AI Monitor</string>
   <key>CFBundleExecutable</key><string>TouchBarLayers</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
@@ -11,6 +12,7 @@
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSLocationUsageDescription</key><string>Чтобы показывать погоду там, где вы сейчас находитесь. Координаты округляются примерно до 10 км и не покидают Мак, кроме запроса погоды.</string>
+  <key>NSLocationUsageDescription</key><string>To show the weather where you are on the Touch Bar. Your location is rounded to about 10 km and only leaves your Mac as part of the weather request.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>To show the weather where you are on the Touch Bar. Your location is rounded to about 10 km and only leaves your Mac as part of the weather request.</string>
 </dict>
 </plist>

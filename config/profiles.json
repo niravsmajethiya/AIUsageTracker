@@ -12,7 +12,7 @@
         {
           "type": "appIcon",
           "app": "/Applications/Claude.app",
-          "width": 36,
+          "width": 30,
           "onTap": {
             "action": "launchApp",
             "app": "/Applications/Claude.app"
@@ -21,6 +21,7 @@
         {
           "type": "quota",
           "provider": "claude",
+          "compact": true,
           "onTap": {
             "action": "launchApp",
             "app": "/Applications/Claude.app"
@@ -38,7 +39,7 @@
           "type": "appIcon",
           "app": "/Applications/ChatGPT.app",
           "label": "Codex",
-          "width": 36,
+          "width": 30,
           "onTap": {
             "action": "launchApp",
             "app": "/Applications/ChatGPT.app"
@@ -47,10 +48,32 @@
         {
           "type": "quota",
           "provider": "codex",
+          "compact": true,
           "onTap": {
             "action": "launchApp",
             "app": "/Applications/ChatGPT.app"
           },
+          "onLongPress": {
+            "action": "refreshQuota"
+          }
+        },
+        {
+          "type": "text",
+          "text": "|",
+          "color": "255,255,255,0.3"
+        },
+        {
+          "type": "appIcon",
+          "app": "/Applications/Antigravity.app",
+          "symbol": "sparkle",
+          "color": "71,150,227,1",
+          "label": "Gemini",
+          "width": 30
+        },
+        {
+          "type": "quota",
+          "provider": "gemini",
+          "compact": true,
           "onLongPress": {
             "action": "refreshQuota"
           }

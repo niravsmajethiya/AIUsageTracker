@@ -1,6 +1,6 @@
-// Индикатор лимитов: читает кэш Node-сборщика (~/Library/Caches/touchbar-layers/quota.json).
-// Правила те же, что в lib/quota-core.mjs: цвет по остатку, ~ и серый для устаревших,
-// N/A если данных нет. Никогда не показываем 100% вместо отсутствия данных.
+// Usage-limit indicator: reads the Node collector cache (~/Library/Caches/touchbar-layers/quota.json).
+// Same rules as lib/quota-core.mjs: color by remaining amount, ~ and grey for stale data,
+// N/A when there is no data. Never show 100% in place of missing data.
 
 import AppKit
 
@@ -23,8 +23,8 @@ struct QuotaCache: Decodable {
 }
 
 enum QuotaLogic {
-    // Устаревшими считаем только данные старше 30 минут. Разовая ошибка опроса не красит плитку в серый:
-    // показываем последнее известное значение, пока оно не слишком старое (просьба владельца, 2026-12-09).
+    // Only data older than 30 minutes counts as stale. A one-off poll error does not grey out the tile:
+    // show the last known value while it is not too old (owner's request, 2026-12-09).
     static let staleAfter: TimeInterval = 30 * 60
 
     static let iso: ISO8601DateFormatter = {
@@ -45,7 +45,7 @@ enum QuotaLogic {
         return now.timeIntervalSince(f) > staleAfter
     }
 
-    // Пороги из ТЗ: >60 зелёный, 30–60 жёлтый, 10–30 оранжевый, <10 красный.
+    // Thresholds from the spec: >60 green, 30–60 yellow, 10–30 orange, <10 red.
     static func color(remaining r: Double?) -> NSColor {
         guard let r else { return .systemGray }
         if r > 60 { return .systemGreen }
@@ -65,7 +65,7 @@ enum QuotaLogic {
     }
 }
 
-// Полоска остатка.
+// Remaining-amount bar.
 final class BarView: NSView {
     var fraction: CGFloat = 0 { didSet { if oldValue != fraction { needsDisplay = true } } }
     var fill: NSColor = .systemGreen { didSet { if oldValue != fill { needsDisplay = true } } }
@@ -85,17 +85,17 @@ final class BarView: NSView {
     }
 }
 
-// Одно окно лимита: «7d  23%  ▬▬▬  1d 15h».
+// One limit window: "7d  23%  ▬▬▬  1d 15h".
 final class WindowView: NSStackView {
     let label = NSTextField(labelWithString: "")
     let percent = NSTextField(labelWithString: "")
     let bar = BarView()
     let reset = NSTextField(labelWithString: "")
 
-    init() {
+    init(compact: Bool = false) {
         super.init(frame: .zero)
         orientation = .horizontal
-        spacing = 5
+        spacing = compact ? 4 : 5
         alignment = .centerY
         label.font = .systemFont(ofSize: 11, weight: .medium)
         label.textColor = NSColor(white: 1, alpha: 0.55)
@@ -105,7 +105,8 @@ final class WindowView: NSStackView {
         bar.translatesAutoresizingMaskIntoConstraints = false
         bar.widthAnchor.constraint(equalToConstant: 44).isActive = true
         bar.heightAnchor.constraint(equalToConstant: 20).isActive = true
-        [label, percent, bar, reset].forEach { addArrangedSubview($0) }
+        if compact { reset.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular) }
+        (compact ? [label, percent, reset] : [label, percent, bar, reset]).forEach { addArrangedSubview($0) }
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -125,17 +126,19 @@ final class WindowView: NSStackView {
     }
 }
 
-// Все окна одного провайдера. Обновляется на месте, без пересоздания: без мерцания.
+// All windows of one provider. Updated in place without re-creating views, so no flicker.
 final class QuotaView: NSStackView {
     let provider: String
+    let compact: Bool
     private var rows: [WindowView] = []
     private let na = NSTextField(labelWithString: "N/A")
 
-    init(provider: String) {
+    init(provider: String, compact: Bool = false) {
         self.provider = provider
+        self.compact = compact
         super.init(frame: .zero)
         orientation = .horizontal
-        spacing = 14
+        spacing = compact ? 10 : 14
         alignment = .centerY
         na.font = .systemFont(ofSize: 15, weight: .semibold)
         na.textColor = .systemGray
@@ -154,7 +157,7 @@ final class QuotaView: NSStackView {
             return
         }
         if na.superview != nil { na.removeFromSuperview() }
-        while rows.count < wins.count { let r = WindowView(); rows.append(r); addArrangedSubview(r) }
+        while rows.count < wins.count { let r = WindowView(compact: compact); rows.append(r); addArrangedSubview(r) }
         while rows.count > wins.count { rows.removeLast().removeFromSuperview() }
         let stale = QuotaLogic.isStale(p, now: now)
         for (r, w) in zip(rows, wins) { r.update(w, stale: stale, now: now) }

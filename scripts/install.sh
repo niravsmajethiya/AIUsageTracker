@@ -1,17 +1,17 @@
 #!/bin/bash
-# Установка touchbar-ai-monitor. Повторный запуск безопасен: обновляет файлы, галочки в настройках не сбрасывает,
-# если названия кнопок Fn не менялись.
+# Installs touchbar-ai-monitor. Safe to re-run: updates files and keeps the checkboxes in System Settings
+# as long as the Fn button titles haven't changed.
 #
-#   ./scripts/install.sh                    установить или обновить (свою раскладку profiles.json не трогает)
-#   ./scripts/install.sh --reset-profiles   заодно вернуть стандартную раскладку из config/
+#   ./scripts/install.sh                    install or update (leaves your profiles.json layout alone)
+#   ./scripts/install.sh --reset-profiles   also restore the default layout from config/
 #
-# Что ставится (всё только в домашней папке пользователя):
-#   ~/Library/Application Support/touchbar-layers/   приложение, рабочая копия сборщика, настройки, резервная копия настроек Fn
-#   ~/Library/LaunchAgents/com.touchbarlayers.*.plist   автозапуск: приложение, сборщик, проверка Claude
-#   ~/Library/Services/<кнопки Fn>.workflow             быстрые действия меню Fn
-#   ~/.local/bin/claude                                 команда для Claude Code из приложения Claude
-#   ~/.claude/settings.json → statusLine                строка состояния Claude Code (остаток лимитов)
-# Откат: ./scripts/uninstall.sh
+# What gets installed (all inside the user's home folder only):
+#   ~/Library/Application Support/touchbar-layers/   app, working copy of the collector, settings, backup of the Fn settings
+#   ~/Library/LaunchAgents/com.touchbarlayers.*.plist   launch at login: app, collector, Claude check
+#   ~/Library/Services/<Fn buttons>.workflow           Fn menu Quick Actions
+#   ~/.local/bin/claude                                 command for the Claude Code bundled in the Claude app
+#   ~/.claude/settings.json → statusLine                Claude Code status line (remaining limits)
+# Undo: ./scripts/uninstall.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,42 +19,42 @@ SUPPORT="$HOME/Library/Application Support/touchbar-layers"
 RUNTIME="$SUPPORT/runtime"
 APP="$SUPPORT/TouchBarLayers.app"
 AGENTS="$HOME/Library/LaunchAgents"
-# Node.js: TBL_NODE, затем обычные места установки, затем PATH.
+# Node.js: TBL_NODE, then the usual install locations, then PATH.
 NODE="${TBL_NODE:-}"
 if [ -z "$NODE" ]; then
   for c in "$HOME/.local/node/bin/node" /opt/homebrew/bin/node /usr/local/bin/node; do [ -x "$c" ] && { NODE="$c"; break; }; done
 fi
 [ -n "$NODE" ] || NODE="$(command -v node || true)"
-# Готовое приложение из релиза (prebuilt/) ставим без сборки; иначе собираем из исходников.
+# A prebuilt release app (prebuilt/) is installed without building; otherwise build from source.
 PREBUILT="$ROOT/prebuilt/TouchBarLayers.app"
 UIDN="$(id -u)"
 say() { printf '• %s\n' "$*"; }
 
-[ -n "$NODE" ] && [ -x "$NODE" ] || { echo "Не найден Node.js 18+. Поставьте Node (например, с nodejs.org) или укажите путь в TBL_NODE." >&2; exit 1; }
-[ -x /usr/bin/python3 ] || { echo "Не найден /usr/bin/python3 (ставится вместе с Xcode Command Line Tools)." >&2; exit 1; }
-[ -d "$PREBUILT" ] || command -v swiftc >/dev/null || { echo "Не найден swiftc (нужен Xcode или Command Line Tools)." >&2; exit 1; }
+[ -n "$NODE" ] && [ -x "$NODE" ] || { echo "Node.js 18+ not found. Install Node (for example, from nodejs.org) or set its path in TBL_NODE." >&2; exit 1; }
+[ -x /usr/bin/python3 ] || { echo "/usr/bin/python3 not found (it comes with the Xcode Command Line Tools)." >&2; exit 1; }
+[ -d "$PREBUILT" ] || command -v swiftc >/dev/null || { echo "swiftc not found (Xcode or the Command Line Tools are required)." >&2; exit 1; }
 
 mkdir -p "$SUPPORT/bin" "$SUPPORT/backup" "$SUPPORT/probe" "$AGENTS" "$HOME/Library/Logs"
 
-# 1. Резервная копия штатных настроек Fn — один раз, до первых изменений.
+# 1. Back up the standard Fn settings once, before the first change.
 BK="$SUPPORT/backup/touchbar.agent.plist"
 if [ ! -f "$BK" ]; then
   defaults export com.apple.touchbar.agent "$BK" 2>/dev/null || /usr/bin/python3 -I -c "import plistlib;plistlib.dump({},open('$BK','wb'))"
-  say "сохранены исходные настройки Touch Bar"
+  say "saved the original Touch Bar settings"
 fi
 
-# 2. Приложение.
+# 2. App.
 if [ -d "$PREBUILT" ]; then
-  say "приложение: готовая сборка из релиза"
+  say "app: using the prebuilt release"
   rm -rf "$APP.new" && cp -R "$PREBUILT" "$APP.new"
 else
-  say "сборка приложения"
+  say "building the app"
   "$ROOT/scripts/build-app.sh" >/dev/null
   rm -rf "$APP.new" && cp -R "$ROOT/build/TouchBarLayers.app" "$APP.new"
 fi
 
-# 3. Рабочая копия сборщика и скриптов (папку проекта после установки можно двигать).
-say "копирование файлов"
+# 3. Working copy of the collector and scripts (the project folder can be moved after install).
+say "copying files"
 rm -rf "$RUNTIME.new" && mkdir -p "$RUNTIME.new/scripts" "$RUNTIME.new/config"
 cp -R "$ROOT/ai-quota.mjs" "$ROOT/lib" "$RUNTIME.new/"
 cp "$ROOT/config/settings.json" "$ROOT/config/profiles.json" "$RUNTIME.new/config/"
@@ -62,43 +62,45 @@ cp "$ROOT"/scripts/{claude-probe.py,claude-statusline.mjs,claude-cli.sh,codex-se
 cp "$ROOT/scripts/claude-statusline.mjs" "$ROOT/scripts/statusline-chain.sh" "$SUPPORT/bin/"
 [ -f "$SUPPORT/settings.json" ] || cp "$ROOT/config/settings.json" "$SUPPORT/settings.json"
 
-# 4. Останавливаем старые агенты, подменяем файлы, запускаем заново.
-#    Если дальше что-то сломается, агенты всё равно поднимутся (trap), чтобы Touch Bar не остался без приложения.
-# Какие агенты запускать. Проверку Claude включаем, только если строка состояния Claude Code наша (см. шаг 6).
+# 4. Stop the old agents, replace the files, start them again.
+#    If something fails later, the agents still come back up (trap) so the Touch Bar isn't left without the app.
+# Which agents to start. The Claude check is enabled only if the Claude Code status line is ours (see step 6).
 AGENT_LIST="quota app codex-sessions"
 start_agents() {
   for a in $AGENT_LIST; do
     launchctl bootstrap "gui/$UIDN" "$AGENTS/com.touchbarlayers.$a.plist" 2>/dev/null || true
   done
 }
-# Проверяем, что агенты действительно запущены: иначе сообщаем об ошибке и выходим с ненулевым кодом.
+# Check that the agents are actually running; otherwise report an error and exit non-zero.
 verify_agents() {
   local bad=""
   for a in $AGENT_LIST; do launchctl print "gui/$UIDN/com.touchbarlayers.$a" >/dev/null 2>&1 || bad="$bad $a"; done
   if [ -n "$bad" ]; then
-    echo "Ошибка: не запустились фоновые процессы:$bad. Журналы: ~/Library/Logs/touchbar-layers-*.log" >&2
+    echo "Error: background processes failed to start:$bad. Logs: ~/Library/Logs/touchbar-layers-*.log" >&2
     return 1
   fi
 }
-trap 'echo "Ошибка установки, возвращаю фоновые процессы" >&2; start_agents' ERR
-AGENT_LIST="quota app codex-sessions claude-probe"  # если что-то сломается до шага 6, поднимем то, что было
+trap 'echo "Install failed, restoring background processes" >&2; start_agents' ERR
+AGENT_LIST="quota app codex-sessions claude-probe"  # if something fails before step 6, bring back what was running
 for a in app quota codex-sessions claude-probe; do launchctl bootout "gui/$UIDN/com.touchbarlayers.$a" 2>/dev/null || true; done
 rm -rf "$APP" "$RUNTIME"; mv "$APP.new" "$APP"; mv "$RUNTIME.new" "$RUNTIME"
 
 render() { sed -e "s#__NODE__#$NODE#g" -e "s#__DIR__#$RUNTIME#g" -e "s#__APP__#$APP#g" -e "s#__HOME__#$HOME#g" "$1" > "$2"; }
 for a in app quota codex-sessions claude-probe; do render "$ROOT/com.touchbarlayers.$a.plist" "$AGENTS/com.touchbarlayers.$a.plist"; done
 
-# 5. Кнопки меню Fn (не трогает уже существующие одинаковые — галочки сохраняются).
-say "кнопки меню Fn"
+# 5. Fn menu buttons (identical existing ones are left alone, so their checkboxes are kept).
+say "Fn menu buttons"
 "$NODE" "$RUNTIME/scripts/make-quick-actions.mjs" "$@"
 
-# 6. Команда claude и строка состояния Claude Code.
+# 6. The claude command and the Claude Code status line.
+# Marker found in every version of our claude wrapper (scripts/claude-cli.sh), never in the real Claude binary.
+CL_MARKER='bin="$HOME/Library/Application Support/Claude/claude-code-fixed/'
 CL="$HOME/.local/bin/claude"
-if [ ! -e "$CL" ] || grep -q "touchbar-layers\|Claude Code, который уже лежит" "$CL" 2>/dev/null; then
+if [ ! -e "$CL" ] || grep -qF -e "touchbar-layers" -e "$CL_MARKER" "$CL" 2>/dev/null; then
   mkdir -p "$HOME/.local/bin"; cp "$ROOT/scripts/claude-cli.sh" "$CL"; chmod +x "$CL"
 fi
-# Необязательный шаг: если настройки Claude Code повреждены или строка состояния чужая, лимиты Claude
-# не собираем и фоновую проверку не включаем (иначе она тратила бы лимит впустую).
+# Optional step: if the Claude Code settings are broken or the status line belongs to something else, Claude limits
+# are not collected and the background check stays off (otherwise it would waste usage for nothing).
 AGENT_LIST="quota app codex-sessions"
 set +e
 /usr/bin/python3 -I - "$NODE" "$SUPPORT/bin/claude-statusline.mjs" "$SUPPORT/bin/statusline-chain.sh" "$SUPPORT/statusline-original.txt" <<'PY'
@@ -117,7 +119,7 @@ def save(c):
     json.dump(d, open(p, 'w'), indent=2)
 
 if not cur:
-    save(cmd); print('• строка состояния Claude Code подключена')
+    save(cmd); print('• Claude Code status line connected')
 elif cur in (cmd, chain_cmd):
     pass
 elif 'touchbar-layers' in cur:
@@ -132,7 +134,7 @@ elif os.environ.get('TBL_CHAIN_STATUSLINE') == '1':
     save(chain_cmd)
     print('• Claude Code status line: your command keeps working and now also feeds the Touch Bar')
 else:
-    print('• строка состояния Claude Code уже занята другой командой: не трогаю, плитка Claude будет пустой')
+    print('• Claude Code status line is already used by another command: leaving it alone, the Claude tile will be empty')
     print('  (to keep it and still show Claude limits, rerun with TBL_CHAIN_STATUSLINE=1)')
     sys.exit(3)
 PY
@@ -142,11 +144,11 @@ case $CLAUDE_RC in
   0) AGENT_LIST="quota app codex-sessions claude-probe" ;;
   3) rm -f "$AGENTS/com.touchbarlayers.claude-probe.plist" ;;
   *) rm -f "$AGENTS/com.touchbarlayers.claude-probe.plist"
-     say "не удалось подключить строку состояния Claude Code (проверьте ~/.claude/settings.json); проверка Claude выключена, остальное установлено" ;;
+     say "could not connect the Claude Code status line (check ~/.claude/settings.json); Claude check disabled, everything else installed" ;;
 esac
 
-# 7. Запуск.
+# 7. Start.
 trap - ERR
 start_agents
 verify_agents || exit 1
-say "готово. Если появились новые кнопки Fn, включите их: Системные настройки → Основные → Объекты входа и расширения → Расширения → Быстрые действия → Touch Bar."
+say "done. If new Fn buttons appeared, turn them on: System Settings → General → Login Items & Extensions → Extensions → Quick Actions → Touch Bar."

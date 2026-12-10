@@ -1,6 +1,6 @@
 ---
 name: install-touchbar-ai-monitor
-description: Install, update, check or uninstall touchbar-ai-monitor on this Mac — Claude and Codex usage limits plus active / waiting-for-approval session counts on the MacBook Pro Touch Bar. Use when the user asks to install or set up this repo, the Touch Bar monitor, or to fix a Touch Bar tile that shows N/A, a grey "~" value, or wrong counts.
+description: Install, update, check or uninstall touchbar-ai-monitor on this Mac — Claude, Codex and Gemini usage limits plus active / waiting-for-approval session counts on the MacBook Pro Touch Bar. Use when the user asks to install or set up this repo, the Touch Bar monitor, or to fix a Touch Bar tile that shows N/A, a grey "~" value, or wrong counts.
 ---
 
 # Install touchbar-ai-monitor
@@ -22,6 +22,7 @@ xcode-select -p && swiftc --version 2>&1 | head -1
 /usr/bin/python3 --version
 for n in "$TBL_NODE" "$HOME/.local/node/bin/node" /opt/homebrew/bin/node /usr/local/bin/node "$(command -v node)"; do [ -x "$n" ] && { echo "node: $n $("$n" --version)"; break; }; done
 ls -d /Applications/Claude.app /Applications/ChatGPT.app 2>/dev/null; command -v codex && codex login status
+command -v agy || ls /opt/homebrew/bin/agy /usr/local/bin/agy 2>/dev/null
 ```
 
 Stop and tell the user what is missing if any of these fail:
@@ -40,6 +41,9 @@ Stop and tell the user what is missing if any of these fail:
   aren't counted. If the user wants Codex, ask before installing: `brew install --cask codex`, then they run
   `codex login` themselves. The ChatGPT app (`brew install --cask chatgpt`, about 3 GB with unpacking) only adds
   the logo on the Touch Bar.
+- **No Gemini:** optional. Gemini limits and active sessions come from the Antigravity CLI (`agy`). Without it
+  the Gemini tile shows `N/A`. If the user wants it, ask before installing: `brew install --cask antigravity-cli`,
+  then they run `agy` once themselves to sign in with Google. Do not answer its sign-in or trust prompts.
 
 ## 2. Check the Claude Code status line
 
@@ -92,8 +96,8 @@ osascript -e 'tell application "Claude" to activate'; sleep 3; screencapture -x 
 ```
 
 Open `/tmp/touchbar.png` with the Read tool and describe it. With Claude in front, the Touch Bar should show the
-Claude logo, `5h NN%` and `7d NN%` with bars and reset times, `|`, Codex (icon or label) with its limits
-or `N/A`, then `active N` and `waiting N`.
+Claude logo, `5h NN%` and `7d NN%` with reset times, `|`, Codex (icon or label) with its limits or `N/A`, `|`,
+a blue Gemini sparkle with its limits or `N/A`, then `active N` and `waiting N`.
 
 Troubleshooting:
 
@@ -103,21 +107,26 @@ Troubleshooting:
 - **Claude shows a grey `~NN%`:** the data is more than 30 minutes old or its reset time has passed.
   Check that the `claude-probe` agent is loaded (step 5, first line).
 - **Codex shows `N/A`:** Codex is not installed or not signed in (`codex_not_found` in quota.json).
+- **Gemini shows `N/A`:** `agy_not_found` in quota.json means the Antigravity CLI is missing; any other error
+  usually means it isn't signed in. Run `agy -p /usage --output-format json` to see what it says.
 - **Counts look wrong:** Claude counts come from `~/.claude/sessions/*.json` (`busy` = active,
-  `waiting` = waiting, live processes only). Codex counts come from
+  `waiting` = waiting, live processes only). Codex and Gemini counts come from
   `~/Library/Caches/touchbar-layers/codex-sessions.json`; run
   `"$NODE" "$HOME/Library/Application Support/touchbar-layers/runtime/scripts/codex-sessions.mjs" --once` to
   see them, and check `~/Library/Logs/touchbar-layers-codex-sessions.log`.
 
 ## Behaviour to explain to the user
 
-- The AI layer shows only while the Claude or ChatGPT app is in front. Other apps get their normal Touch Bar
-  back. Hold **Fn** to pick another layer (Status, Apps, System Controls, Native).
+- The AI layer shows while the Claude or ChatGPT app is in front, and in every app while a session is waiting
+  for the user. Otherwise apps get their normal Touch Bar back. Hold **Fn** to pick another layer (Status,
+  Apps, System Controls, Native).
+- Gemini sessions count towards `active` only; Antigravity has no waiting state to read yet.
 - A background check asks Claude Code's smallest model for a one-letter reply every 10 minutes, about 144
   tiny requests a day against the user's plan. To change that, edit `StartInterval` in
   `~/Library/LaunchAgents/com.touchbarlayers.claude-probe.plist`.
 - Your own layout lives in `~/Library/Application Support/touchbar-layers/profiles.json`. Updates never
-  overwrite it.
+  overwrite it. When updating an older install, its AI layer won't have the Gemini tile: offer to copy the `ai`
+  profile from `config/profiles.json` into it (back up the user's file first).
 
 ## Update or uninstall
 

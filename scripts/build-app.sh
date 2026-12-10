@@ -1,5 +1,5 @@
 #!/bin/bash
-# Сборка TouchBarLayers.app в build/. Только swiftc из Xcode, без зависимостей.
+# Builds TouchBarLayers.app into build/. Only swiftc from Xcode, no dependencies.
 # Universal binary: Apple Silicon (arm64) + Intel (x86_64), macOS 12+.
 # TBL_ARCHS="arm64" ./scripts/build-app.sh builds a single architecture.
 set -euo pipefail
