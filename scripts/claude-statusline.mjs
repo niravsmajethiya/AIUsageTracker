@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Claude Code status line. Claude Code passes JSON here on stdin.
-// Takes only rate_limits (percentages and reset times) and writes them to the Touch Bar Layers cache.
+// Takes only rate_limits (percentages and reset times) and writes them to the AIUsageTracker cache.
 // Nothing about the account, tokens or conversations is stored. No dependencies.
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
