@@ -192,8 +192,9 @@ struct SpeedometerView: View {
                 }
             } else if family == .systemMedium {
                 VStack(spacing: 4) {
-                    let shown = Array(dials.prefix(4))
-                    HStack(alignment: .top, spacing: 8) {
+                    // Every window in one row (up to six: three providers with two windows each); dials shrink to fit.
+                    let shown = Array(dials.prefix(6))
+                    HStack(alignment: .top, spacing: shown.count > 4 ? 4 : 8) {
                         ForEach(Array(shown.enumerated()), id: \.offset) { i, d in
                             DialCell(dial: d, providerLabel: i == 0 || shown[i - 1].provider != d.provider)
                         }
@@ -202,16 +203,24 @@ struct SpeedometerView: View {
                     SessionsLine(active: entry.active, waiting: entry.waiting)
                 }
             } else {
-                // Large: two dials per row, each with its provider's name.
-                let shown = Array(dials.prefix(6))
-                VStack(spacing: 10) {
-                    ForEach(0..<((shown.count + 1) / 2), id: \.self) { r in
-                        HStack(alignment: .top, spacing: 16) {
-                            DialCell(dial: shown[r * 2])
-                            if r * 2 + 1 < shown.count { DialCell(dial: shown[r * 2 + 1]) } else { Color.clear }
+                // Large: one row per provider (name, then its dials), up to three providers.
+                let groups = Array(Dictionary(grouping: dials, by: \.provider).values
+                    .sorted { a, b in dials.firstIndex { $0.id == a[0].id }! < dials.firstIndex { $0.id == b[0].id }! }
+                    .prefix(3))
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(groups, id: \.first!.id) { g in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 4) {
+                                if let icon = g[0].icon { Image(nsImage: icon).resizable().frame(width: 12, height: 12) }
+                                Text(g[0].provider).font(.caption.weight(.semibold))
+                            }
+                            HStack(alignment: .top, spacing: 14) {
+                                ForEach(g.prefix(3)) { DialCell(dial: $0, showProvider: false).frame(maxWidth: 96) }
+                                Spacer(minLength: 0)
+                            }
                         }
+                        .frame(maxHeight: .infinity)
                     }
-                    Spacer(minLength: 0)
                     SessionsLine(active: entry.active, waiting: entry.waiting)
                 }
             }
@@ -224,27 +233,30 @@ struct SpeedometerView: View {
 
 struct RingsView: View {
     static let palette: [Color] = [Color(red: 0.98, green: 0.47, blue: 0.33), Color(red: 0.31, green: 0.76, blue: 0.97),
-                                   Color(red: 0.70, green: 0.53, blue: 1.0), Color(red: 0.41, green: 0.94, blue: 0.68)]
+                                   Color(red: 0.70, green: 0.53, blue: 1.0), Color(red: 0.41, green: 0.94, blue: 0.68),
+                                   Color(red: 1.0, green: 0.80, blue: 0.30), Color(red: 1.0, green: 0.45, blue: 0.70)]
     @Environment(\.widgetFamily) var envFamily
     let entry: LimitsEntry
     var forced: WidgetFamily? = nil   // for rendering previews outside WidgetKit
     var family: WidgetFamily { forced ?? envFamily }
     var body: some View {
-        let dials = Array(Dial.all(entry).prefix(4))
+        // Up to six rings (three providers with two windows each); thinner and closer once there are more than four.
+        let dials = Array(Dial.all(entry).prefix(6))
         let hue = { (i: Int) -> Color in dials[i].dim ? .secondary : RingsView.palette[i % RingsView.palette.count] }
+        let (step, width): (CGFloat, CGFloat) = dials.count > 4 ? (family == .systemSmall ? 7 : 9.5, family == .systemSmall ? 5 : 7) : (11, 8)
         let rings = ZStack {
             ForEach(Array(dials.enumerated()), id: \.offset) { i, d in
-                let inset = CGFloat(i) * 11
-                Circle().stroke(hue(i).opacity(0.22), lineWidth: 8).padding(inset + 4)
+                let inset = CGFloat(i) * step
+                Circle().stroke(hue(i).opacity(0.22), lineWidth: width).padding(inset + 4)
                 Circle().trim(from: 0, to: d.fraction)
-                    .stroke(hue(i), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .stroke(hue(i), style: StrokeStyle(lineWidth: width, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .padding(inset + 4)
             }
         }
         .aspectRatio(1, contentMode: .fit)
 
-        let legend = VStack(alignment: .leading, spacing: family == .systemSmall ? 2 : 5) {
+        let legend = VStack(alignment: .leading, spacing: family == .systemSmall ? 2 : dials.count > 4 ? 3 : 5) {
             ForEach(Array(dials.enumerated()), id: \.offset) { i, d in
                 HStack(spacing: 4) {
                     Circle().fill(hue(i)).frame(width: 7, height: 7)

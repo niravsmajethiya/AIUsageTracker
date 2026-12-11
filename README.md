@@ -21,7 +21,7 @@ Free and open source. No Keychain access, no tokens read or stored.
 ### With Claude Code (recommended for teammates)
 
 ```bash
-git clone https://github.com/niravmajethiya/AIUsageTracker.git
+git clone https://github.com/niravsmajethiya/AIUsageTracker.git
 cd AIUsageTracker
 claude
 ```
@@ -34,7 +34,7 @@ three one-time clicks, and checks the result on your Touch Bar.
 ### By hand
 
 ```bash
-git clone https://github.com/niravmajethiya/AIUsageTracker.git
+git clone https://github.com/niravsmajethiya/AIUsageTracker.git
 cd AIUsageTracker
 ./scripts/install.sh
 ```

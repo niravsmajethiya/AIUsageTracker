@@ -28,7 +28,10 @@ struct WQuota: Decodable {
 }
 
 struct WState: Decodable {
-    struct P: Decodable { let provider: String; let name: String; let app: String? }
+    struct P: Decodable {
+        let provider: String; let name: String; let app: String?
+        var symbol: String? = nil; var color: String? = nil   // fallback icon when the app isn't installed
+    }
     let providers: [P]
     let active: Int
     let waiting: Int
@@ -70,9 +73,21 @@ enum WData {
         return "\(m)m"
     }
 
-    static func icon(_ app: String?) -> NSImage? {
-        guard let app, FileManager.default.fileExists(atPath: app) else { return nil }
-        return NSWorkspace.shared.icon(forFile: app)
+    // The provider's app icon; without the app, its tile's SF Symbol drawn in the tile's color ("r,g,b,a").
+    static func icon(_ app: String?, symbol: String? = nil, color: String? = nil) -> NSImage? {
+        if let app, FileManager.default.fileExists(atPath: app) { return NSWorkspace.shared.icon(forFile: app) }
+        guard let symbol, let sym = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 28, weight: .semibold)) else { return nil }
+        let c = (color ?? "").split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }
+        let tint = c.count >= 3 ? NSColor(srgbRed: c[0] / 255, green: c[1] / 255, blue: c[2] / 255, alpha: 1) : .white
+        let side = max(sym.size.width, sym.size.height)
+        return NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
+            let rect = NSRect(x: (side - sym.size.width) / 2, y: (side - sym.size.height) / 2, width: sym.size.width, height: sym.size.height)
+            sym.draw(in: rect)
+            tint.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
     }
 }
 
@@ -101,7 +116,7 @@ struct Provider: TimelineProvider {
         let rows = list.map { p -> Row in
             let prov = quota?.providers?[p.provider]
             let fetched = WData.date(prov?.fetchedAt)
-            return Row(id: p.provider, name: p.name, icon: WData.icon(p.app), windows: prov?.windows ?? [],
+            return Row(id: p.provider, name: p.name, icon: WData.icon(p.app, symbol: p.symbol, color: p.color), windows: prov?.windows ?? [],
                        stale: fetched.map { now.timeIntervalSince($0) > 30 * 60 } ?? true)
         }
         return LimitsEntry(date: now, rows: rows, active: state?.active ?? 0, waiting: state?.waiting ?? 0)
@@ -193,6 +208,59 @@ struct ProviderView: View {
     }
 }
 
+// Medium widget with three or more providers: one line each (icon, name, then every window with a thin bar),
+// so all of them fit. `columns` keeps the windows of every line aligned.
+struct CompactProviderRow: View {
+    let row: Row
+    let now: Date
+    let columns: Int
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            HStack(spacing: 4) {
+                if let icon = row.icon { Image(nsImage: icon).resizable().frame(width: 13, height: 13) }
+                Text(row.name).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(width: 66, alignment: .leading)
+            if row.windows.isEmpty {
+                Text("N/A").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            } else {
+                ForEach(0..<columns, id: \.self) { i in
+                    if i < row.windows.count { CompactWindow(w: row.windows[i], stale: row.stale, now: now) }
+                    else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
+                }
+            }
+        }
+    }
+}
+
+struct CompactWindow: View {
+    let w: WWindow
+    let stale: Bool
+    let now: Date
+    var body: some View {
+        let reset = WData.date(w.resetsAt)
+        let expired = reset.map { $0 <= now } ?? false
+        let dim = stale || expired
+        let c = dim ? Color.secondary : WData.color(w.remainingPercent)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(w.label).font(.caption2).foregroundStyle(.secondary)
+                Text("\(dim ? "~" : "")\(Int(w.remainingPercent.rounded()))%")
+                    .font(.system(.callout, design: .rounded).weight(.semibold).monospacedDigit())
+                    .foregroundStyle(c)
+                Spacer(minLength: 2)
+                if let reset, !expired {
+                    Text(WData.duration(reset.timeIntervalSince(now))).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            Bar(fraction: w.remainingPercent / 100, color: c)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
 struct SessionsLine: View {
     let active: Int
     let waiting: Int
@@ -213,8 +281,14 @@ struct LimitsView: View {
     var family: WidgetFamily { forced ?? envFamily }
     var body: some View {
         let rows = family == .systemSmall ? Array(entry.rows.prefix(2)) : entry.rows
-        VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 8) {
-            ForEach(rows) { ProviderView(row: $0, now: entry.date) }
+        let compact = family == .systemMedium && rows.count > 2
+        let columns = rows.map(\.windows.count).max() ?? 1
+        VStack(alignment: .leading, spacing: compact ? 9 : family == .systemSmall ? 6 : 8) {
+            if compact {
+                ForEach(rows) { CompactProviderRow(row: $0, now: entry.date, columns: columns) }
+            } else {
+                ForEach(rows) { ProviderView(row: $0, now: entry.date) }
+            }
             Spacer(minLength: 0)
             SessionsLine(active: entry.active, waiting: entry.waiting)
         }

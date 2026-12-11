@@ -12,6 +12,8 @@ struct MenuBarProvider {
     let name: String
     let icon: NSImage?
     let app: String?     // the provider's app, if its tile has one (the widget shows its icon)
+    var symbol: String? = nil   // else the tile's SF Symbol and its color ("r,g,b,a"), for the widget too
+    var color: String? = nil
 }
 
 enum MenuBarLimits {
@@ -32,7 +34,8 @@ enum MenuBarLimits {
         for item in profile?.items ?? [] {
             if item.type == "appIcon" { lastIcon = item; continue }
             guard item.type == "quota", let p = item.provider else { continue }
-            out.append(MenuBarProvider(provider: p, name: names[p] ?? lastIcon?.label ?? p.capitalized, icon: lastIcon.flatMap(icon), app: lastIcon?.app))
+            out.append(MenuBarProvider(provider: p, name: names[p] ?? lastIcon?.label ?? p.capitalized, icon: lastIcon.flatMap(icon),
+                                       app: lastIcon?.app, symbol: lastIcon?.symbol, color: lastIcon?.color))
             lastIcon = nil
         }
         return out
@@ -160,6 +163,8 @@ enum WidgetState {
         let list = providers.map { p -> [String: Any] in
             var d: [String: Any] = ["provider": p.provider, "name": p.name]
             if let a = p.app { d["app"] = a }
+            if let s = p.symbol { d["symbol"] = s }
+            if let c = p.color { d["color"] = c }
             return d
         }
         let obj: [String: Any] = ["providers": list, "active": sessions.active, "waiting": sessions.waiting]

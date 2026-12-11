@@ -4,7 +4,7 @@ Claude and Codex usage limits plus active / waiting-for-approval session counts 
 
 ```bash
 cd ~/Downloads
-curl -fLO https://github.com/niravmajethiya/AIUsageTracker/releases/latest/download/aiusagetracker.zip
+curl -fLO https://github.com/niravsmajethiya/AIUsageTracker/releases/latest/download/aiusagetracker.zip
 unzip -oq aiusagetracker.zip && cd aiusagetracker && ./scripts/install.sh
 ```
 
