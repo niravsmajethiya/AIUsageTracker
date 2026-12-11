@@ -1,18 +1,22 @@
 # AIUsageTracker
 
-### Claude, Codex and Gemini limits, plus your active and waiting AI sessions, live in your Mac's menu bar, a Notification Centre widget and the MacBook Pro Touch Bar.
+### Claude, Codex and Gemini usage limits, plus your active and waiting AI sessions, always in sight on your Mac: in the menu bar, in Notification Centre widgets and, on MacBook Pros that have one, on the Touch Bar.
 
 See how much of your Claude, Codex and Gemini plans is left and when each window resets. Also see how many AI
-sessions are working right now and how many are **waiting for your approval**, without switching windows.
-The AI layer appears automatically while the Claude or ChatGPT (Codex) app is in front, **and in every app while
-a session is waiting for you**, so you know to go back and answer. Otherwise each app keeps its own Touch Bar
-(Chrome's address bar, Slack's suggestions, and so on).
+sessions are working right now and how many are **waiting for your answer**, without switching windows.
 
-![The AI layer: Claude limits | Codex limits | Gemini limits, then active and waiting sessions](docs/screens/ai-layer.png)
+Works on **any Mac with macOS 12 or newer**, Apple Silicon (M1–M4…) or Intel. Free and open source (MIT).
+No API keys, no Keychain access, no tokens read or stored.
 
-Works on **any Mac with macOS 12 or newer**, Apple Silicon (M1–M4…) or Intel. The menu bar limits and the widget
-work everywhere; the Touch Bar layers are added only on MacBook Pros that have a Touch Bar.
-Free and open source. No Keychain access, no tokens read or stored.
+![Menu bar: Claude 5h 72% left, 7d 48% left, with reset times and the dropdown listing sessions](docs/screens/hero-menu-bar.png)
+
+![Notification Centre widgets: Bars, Rings and Speedometer showing Claude, Codex and Gemini limits](docs/screens/hero-widgets.png)
+
+![Touch Bar: Claude, Codex and Gemini limits with reset times, then active and waiting sessions](docs/screens/hero-touch-bar.png)
+
+On a MacBook Pro with a Touch Bar, the AI layer appears automatically while the Claude or ChatGPT (Codex) app is in
+front, **and in every app while a session is waiting for you**, so you know to go back and answer. Otherwise each
+app keeps its own Touch Bar (Chrome's address bar, Slack's suggestions, and so on).
 
 ---
 
@@ -78,6 +82,8 @@ Running `install.sh` again updates everything in place and keeps your own layout
   once by running `agy`. Without it the Gemini tile shows `N/A`.
 
 ## The AI layer
+
+![The AI layer: Claude limits | Codex limits | Gemini limits, then active and waiting sessions](docs/screens/ai-layer.png)
 
 ```
  [Claude] 5h 89% 2h 44m  7d 63% 4d 1h  |  [Codex] 30d 99% 29d 23h  |  [Gemini] 7d 93% 6d 23h     active 1  waiting 1
